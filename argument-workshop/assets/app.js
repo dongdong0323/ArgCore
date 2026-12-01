@@ -26,12 +26,18 @@
     candidate: null,
     editingNodeId: null,
     dragId: null,
+    drag: null,
+    selectedNodeId: null,
     scrollChat: false,
     scrollReport: false,
     showExport: false,
     exportText: '',
-    chatDraft: ''
+    chatDraft: '',
+    helpOpen: false,
+    cancelEdit: false
   };
+  let history = [];
+  let future = [];
   let saveTimer = null;
   let toastTimer = null;
 
@@ -97,9 +103,13 @@
     };
     ui.candidate = null;
     ui.editingNodeId = null;
+    ui.selectedNodeId = null;
     ui.showExport = false;
     ui.chatDraft = '';
+    history = [];
+    future = [];
     save();
+    ui.scrollChat = true;
     render();
     const input = document.getElementById('chat-input');
     if (input) input.focus();
@@ -133,6 +143,37 @@
   }
   function markDirty(ws) {
     ws.lastCheckAt = null;
+  }
+  function snapshotWorkshop() {
+    return JSON.parse(JSON.stringify(S.workshop));
+  }
+  function pushHistory() {
+    if (!S.workshop) return;
+    history.push(snapshotWorkshop());
+    if (history.length > 40) history.shift();
+    future = [];
+  }
+  function undo() {
+    if (!history.length) return;
+    future.push(snapshotWorkshop());
+    S.workshop = history.pop();
+    ui.selectedNodeId = null;
+    ui.editingNodeId = null;
+    ui.candidate = null;
+    save();
+    render();
+    toast('已撤销');
+  }
+  function redo() {
+    if (!future.length) return;
+    history.push(snapshotWorkshop());
+    S.workshop = future.pop();
+    ui.selectedNodeId = null;
+    ui.editingNodeId = null;
+    ui.candidate = null;
+    save();
+    render();
+    toast('已重做');
   }
 
   /* ---------------- 页面骨架 ---------------- */
@@ -179,10 +220,6 @@
       const input = document.getElementById('chat-input');
       if (input) input.value = ui.chatDraft;
     }
-    if (ui.view === 'workshop' && !ui.scrollReport) {
-      const chat = document.getElementById('chat-messages');
-      if (chat) chat.scrollTop = chat.scrollHeight;
-    }
     if (ui.scrollChat) {
       const chat = document.getElementById('chat-messages');
       if (chat) chat.scrollTop = chat.scrollHeight;
@@ -196,6 +233,45 @@
       }
       ui.scrollReport = false;
     }
+    document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId);
+    requestAnimationFrame(drawLinks);
+  }
+
+  function drawLinks() {
+    const board = document.querySelector('.board-panel');
+    if (!board) return;
+    const svg = board.querySelector('.board-links');
+    if (!svg) return;
+    const br = board.getBoundingClientRect();
+    const width = board.clientWidth;
+    const height = board.scrollHeight;
+    const paths = [];
+    const point = function (el, side) {
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left - br.left + r.width / 2,
+        y: side === 'bottom' ? r.bottom - br.top : r.top - br.top
+      };
+    };
+    const line = function (a, b, cls) {
+      const d = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + (a.y + 18) + ', ' + b.x + ' ' + (b.y - 18) + ', ' + b.x + ' ' + b.y;
+      paths.push('<path class="' + cls + '" d="' + d + '"/>');
+      paths.push('<circle class="' + cls + '-dot" cx="' + b.x + '" cy="' + b.y + '" r="2.2"/>');
+    };
+    const claim = board.querySelector('.node-card.type-claim');
+    const blocks = Array.prototype.slice.call(board.querySelectorAll('.reason-block'));
+    blocks.forEach(function (block) {
+      const reason = block.querySelector('.node-card.type-reason');
+      if (!reason) return;
+      if (claim) line(point(claim, 'bottom'), point(reason, 'top'), 'link-claim');
+      Array.prototype.slice.call(block.querySelectorAll('.evidence-children .node-card')).forEach(function (ev) {
+        line(point(reason, 'bottom'), point(ev, 'top'), 'link-evidence');
+      });
+    });
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.innerHTML = paths.join('');
   }
 
   /* ---------------- 题目 ---------------- */
@@ -225,7 +301,15 @@
       stepbarHTML(ws) +
       '<div class="workshop-bar">' +
       '<div><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
-      '<div class="workshop-bar-right"><span class="workshop-count">论点 ' + wsCount(ws).claim + ' · 论证 ' + wsCount(ws).reason + ' · 论据 ' + wsCount(ws).evidence + '</span><button type="button" class="text-btn" data-action="workshop-reset">重选方式</button></div>' +
+      '<div class="workshop-bar-right">' +
+      '<span class="workshop-count">论点 ' + wsCount(ws).claim + ' · 论证 ' + wsCount(ws).reason + ' · 论据 ' + wsCount(ws).evidence + '</span>' +
+      '<div class="history-tools" aria-label="历史操作">' +
+      '<button type="button" class="tool-btn" data-action="undo" title="撤销（⌘Z）" aria-label="撤销"' + (history.length ? '' : ' disabled') + '>↶</button>' +
+      '<button type="button" class="tool-btn" data-action="redo" title="重做（⇧⌘Z）" aria-label="重做"' + (future.length ? '' : ' disabled') + '>↷</button>' +
+      '</div>' +
+      '<button type="button" class="tool-btn" data-action="help" title="操作说明" aria-label="操作说明">?</button>' +
+      '<button type="button" class="text-btn" data-action="workshop-reset">重选方式</button>' +
+      '</div>' +
       '</div>' +
       '<div class="workshop-grid">' + boardHTML(ws) + chatHTML(ws) + '</div>' +
       '<div class="workshop-actions">' +
@@ -233,7 +317,59 @@
       '<button type="button" class="btn btn-ghost" data-action="synthesize">' + (ws.mode === 'ideas-first' ? '汇总成论点' : '查看 / 修改论点') + '</button>' +
       '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
       '</div>' +
-      '<p class="workshop-footnote">所有内容自动保存在本机。检查是建议，不是评分；你可以保留自己的判断。</p>'
+      '<p class="workshop-footnote">点卡片选中，卡片上方出现操作条；拖左侧把手移动；双击卡片直接改。所有内容自动保存在本机。</p>' +
+      (ui.helpOpen ? helpModalHTML() : '')
+    );
+  }
+
+  function selectionBarHTML(ws) {
+    const node = ui.selectedNodeId ? wsNode(ws, ui.selectedNodeId) : null;
+    if (!node || ui.editingNodeId) return '';
+    const reasons = wsReasons(ws);
+    const typeSelect = '<label class="bar-field"><span>类型</span><select data-action="set-type" data-id="' + node.id + '">' +
+      ['claim', 'reason', 'evidence', 'counter', 'other'].map(function (t) {
+        return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + (window.Workshop.TYPE_LABEL[t] || t) + '</option>';
+      }).join('') + '</select></label>';
+    const parentSelect = node.type === 'evidence'
+      ? '<label class="bar-field"><span>挂到</span><select data-action="set-parent" data-id="' + node.id + '">' +
+        '<option value="">未归位</option>' +
+        reasons.map(function (r) {
+          return '<option value="' + r.id + '"' + (node.parentId === r.id ? ' selected' : '') + '>' + esc(r.text.slice(0, 22)) + '</option>';
+        }).join('') + '</select></label>'
+      : '';
+    const makeClaim = node.type === 'claim' ? '' :
+      '<button type="button" class="bar-btn bar-claim" data-action="make-claim" data-id="' + node.id + '">设为论点</button>';
+    const move = node.type === 'claim' ? '' :
+      '<button type="button" class="bar-btn" data-action="node-up" data-id="' + node.id + '" title="上移">↑</button>' +
+      '<button type="button" class="bar-btn" data-action="node-down" data-id="' + node.id + '" title="下移">↓</button>';
+    return (
+      '<div class="selection-bar" role="toolbar" aria-label="选中卡片的操作">' +
+      '<div class="selection-info"><span class="selection-type">' + (window.Workshop.TYPE_LABEL[node.type] || '想法') + '</span><span class="selection-text">' + esc(node.text) + '</span></div>' +
+      '<div class="selection-actions">' + makeClaim + typeSelect + parentSelect + move +
+      '<button type="button" class="bar-btn bar-edit" data-action="edit-node" data-id="' + node.id + '">编辑</button>' +
+      '<button type="button" class="bar-btn bar-delete" data-action="delete-node" data-id="' + node.id + '">删除</button>' +
+      '<button type="button" class="bar-close" data-action="deselect" aria-label="取消选择">×</button>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function helpModalHTML() {
+    return (
+      '<div class="modal-backdrop" data-action="close-help">' +
+      '<div class="help-modal" role="dialog" aria-modal="true" aria-label="操作说明">' +
+      '<div class="export-head"><div><b>怎么摆这张图</b><small>点选、拖动、双击，就够了</small></div><button type="button" class="modal-close" data-action="close-help">×</button></div>' +
+      '<ul class="help-list">' +
+      '<li><b>点卡片</b>：选中它，卡片上方出现操作条，可以改类型、挂论据、编辑、删除。</li>' +
+      '<li><b>拖左侧把手</b>：把想法拖进论证、把论据拖到某条论证下面。拖到目标上会高亮。</li>' +
+      '<li><b>双击卡片</b>：直接在卡片里改文字；Esc 取消，⌘/Ctrl + Enter 保存。</li>' +
+      '<li><b>拖不动时</b>：用操作条里的“类型 / 挂到”下拉框，效果一样。</li>' +
+      '<li><b>撤销</b>：⌘Z / Ctrl+Z；重做：⇧⌘Z / Ctrl+Shift+Z。</li>' +
+      '</ul>' +
+      '<div class="help-shortcuts"><span><kbd>Tab</kbd> 切换卡片</span><span><kbd>Enter</kbd> 选中</span><span><kbd>E</kbd> 编辑</span><span><kbd>Delete</kbd> 删除</span></div>' +
+      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="close-help">知道了</button></div>' +
+      '</div>' +
+      '</div>'
     );
   }
 
@@ -302,13 +438,13 @@
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
     const others = ws.nodes.filter(function (n) { return n.type === 'other'; });
     const reasonBlocks = reasons.length
-      ? reasons.map(function (r) {
+      ? reasons.map(function (r, i) {
           const children = evidence.filter(function (e) { return e.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
           return (
             '<div class="reason-block" data-drop="attach" data-reason-id="' + r.id + '">' +
-            nodeCardHTML(r, ws) +
+            nodeCardHTML(r, ws, i + 1) +
             '<div class="evidence-children">' +
-            (children.length ? children.map(function (e) { return nodeCardHTML(e, ws); }).join('') : '<span class="evidence-empty">把论据拖到这里</span>') +
+            (children.length ? children.map(function (e) { return nodeCardHTML(e, ws, 0, r); }).join('') : '<span class="evidence-empty">把论据拖到这里</span>') +
             '</div>' +
             '</div>'
           );
@@ -317,7 +453,9 @@
 
     return (
       '<section class="board-panel">' +
-      '<div class="board-head"><div><b>思路图</b><small>拖动卡片调整；论据可以挂到某条论证下</small></div><span class="board-tip">' + (claim ? '论点已就位' : '先找一句中心论点') + '</span></div>' +
+      '<svg class="board-links" aria-hidden="true"></svg>' +
+      '<div class="board-head"><div><b>思路图</b><small>点卡片选中 · 拖左侧把手移动 · 双击直接改</small></div><span class="board-tip">' + (claim ? '论点已就位' : '先找一句中心论点') + '</span></div>' +
+      selectionBarHTML(ws) +
       '<div class="board-scroll">' +
       '<div class="board-claim" data-drop="claim">' +
       '<div class="board-label"><span>中心论点</span><small>一句话，带着整张图</small></div>' +
@@ -341,41 +479,28 @@
     );
   }
 
-  function nodeCardHTML(node, ws) {
+  function nodeCardHTML(node, ws, index, parent) {
     const editing = ui.editingNodeId === node.id;
+    const selected = ui.selectedNodeId === node.id;
+    let typeLabel = window.Workshop.TYPE_LABEL[node.type] || '想法';
+    if (node.type === 'reason' && index) typeLabel += ' ' + index;
     const suggested = node.type === 'other' && node.suggestedType && node.suggestedType !== 'other'
       ? '<span class="node-suggested">AI 觉得像' + (window.Workshop.TYPE_LABEL[node.suggestedType] || '想法') + '</span>'
       : '';
-    let tools = '';
-    if (!editing) {
-      const updown = node.type === 'claim' ? '' :
-        '<button type="button" class="node-btn" data-action="node-up" data-id="' + node.id + '" title="上移">↑</button>' +
-        '<button type="button" class="node-btn" data-action="node-down" data-id="' + node.id + '" title="下移">↓</button>';
-      const parent = node.type === 'evidence'
-        ? '<select class="node-select" data-action="set-parent" data-id="' + node.id + '" title="挂到哪条论证">' +
-          '<option value="">未归位</option>' +
-          wsReasons(ws).map(function (r) {
-            return '<option value="' + r.id + '"' + (node.parentId === r.id ? ' selected' : '') + '>' + esc(r.text.slice(0, 18)) + '</option>';
-          }).join('') +
-          '</select>'
-        : '';
-      const typeSelect = '<select class="node-select" data-action="set-type" data-id="' + node.id + '" title="把这张卡片归为">' +
-        ['claim', 'reason', 'evidence', 'counter', 'other'].map(function (t) {
-          return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + (window.Workshop.TYPE_LABEL[t] || t) + '</option>';
-        }).join('') + '</select>';
-      tools = '<div class="node-tools">' + updown + parent + typeSelect +
-        '<button type="button" class="node-btn" data-action="edit-node" data-id="' + node.id + '">改</button>' +
-        '<button type="button" class="node-btn node-del" data-action="delete-node" data-id="' + node.id + '">删</button>' +
-        '</div>';
-    }
-    const body = editing
-      ? '<textarea id="node-edit" class="node-edit" data-id="' + node.id + '">' + esc(node.text) + '</textarea>' +
-        '<div class="node-edit-actions"><button type="button" class="btn btn-primary btn-mini" data-action="save-node" data-id="' + node.id + '">保存</button><button type="button" class="btn btn-ghost btn-mini" data-action="cancel-edit">取消</button></div>'
-      : '<p class="node-text">' + esc(node.text) + '</p>' + tools;
+    const parentLabel = node.type === 'evidence' && parent
+      ? '<span class="node-parent">支撑：论证 ' + (wsReasons(ws).findIndex(function (r) { return r.id === parent.id; }) + 1) + '</span>'
+      : '';
+    const content = editing
+      ? '<textarea id="node-edit" class="node-edit" data-id="' + node.id + '" rows="2">' + esc(node.text) + '</textarea>' +
+        '<div class="edit-hint">⌘/Ctrl + Enter 保存 · Esc 取消 · 点外面也会保存</div>'
+      : '<p class="node-text">' + esc(node.text) + '</p>';
     return (
-      '<article class="node-card type-' + node.type + (editing ? ' is-editing' : '') + '" draggable="' + (editing ? 'false' : 'true') + '" data-node-id="' + node.id + '">' +
-      '<div class="node-meta"><span class="node-type">' + (window.Workshop.TYPE_LABEL[node.type] || '想法') + '</span>' + suggested + '</div>' +
-      body +
+      '<article class="node-card type-' + node.type + (selected ? ' is-selected' : '') + (editing ? ' is-editing' : '') + '" tabindex="0" data-node-id="' + node.id + '" aria-label="' + esc(typeLabel + '：' + node.text) + '">' +
+      '<span class="drag-handle" data-drag-handle="true" title="拖动卡片" aria-label="拖动卡片">⠿</span>' +
+      '<div class="node-content">' +
+      '<div class="node-meta"><span class="node-type">' + typeLabel + '</span>' + parentLabel + suggested + '</div>' +
+      content +
+      '</div>' +
       '</article>'
     );
   }
@@ -447,6 +572,7 @@
       toast('先写一句，再发送。');
       return;
     }
+    pushHistory();
     const claim = wsClaim(ws);
     const type = window.Workshop.classify(text);
     const nodeText = window.Workshop.summarize(text, type);
@@ -487,6 +613,7 @@
     else node.order = wsOrder(ws, node.type, node.parentId);
 
     ws.nodes.push(node);
+    ui.selectedNodeId = node.id;
     addChat(ws, 'user', text);
     addChat(ws, 'ai', window.Workshop.replyFor(type, { nodes: ws.nodes, mode: ws.mode, placement: node.type }));
     markDirty(ws);
@@ -504,7 +631,9 @@
     const ws = ensureWorkshop();
     const node = wsNode(ws, id);
     if (!node) return;
+    pushHistory();
     const claim = wsClaim(ws);
+    ui.selectedNodeId = id;
     if (type === 'claim') {
       if (claim && claim.id !== node.id) {
         claim.type = 'other';
@@ -542,6 +671,8 @@
     const ws = ensureWorkshop();
     const node = wsNode(ws, id);
     if (!node) return;
+    pushHistory();
+    ui.selectedNodeId = id;
     node.type = 'evidence';
     node.parentId = parentId || null;
     node.order = wsOrder(ws, 'evidence', node.parentId);
@@ -562,6 +693,7 @@
     const index = siblings.findIndex(function (n) { return n.id === id; });
     const swap = index + dir;
     if (index < 0 || swap < 0 || swap >= siblings.length) return;
+    pushHistory();
     const a = siblings[index];
     const b = siblings[swap];
     const t = a.order;
@@ -576,7 +708,9 @@
     const ws = ensureWorkshop();
     const node = wsNode(ws, id);
     if (!node) return;
+    pushHistory();
     ws.nodes = ws.nodes.filter(function (n) { return n.id !== id; });
+    if (ui.selectedNodeId === id) ui.selectedNodeId = null;
     ws.nodes.forEach(function (n) {
       if (n.parentId === id) n.parentId = null;
     });
@@ -596,6 +730,7 @@
       toast('论点太短了，至少写一句完整的话。');
       return;
     }
+    pushHistory();
     let claim = wsClaim(ws);
     if (claim) {
       claim.text = text;
@@ -614,6 +749,7 @@
       ws.nodes.push(claim);
     }
     ws.thesis = text;
+    ui.selectedNodeId = claim.id;
     ui.candidate = null;
     addChat(ws, 'ai', '已采用为中心论点。现在把论证拖到它下面，或者继续在右边补理由。');
     markDirty(ws);
@@ -639,6 +775,7 @@
 
   function checkStructure() {
     const ws = ensureWorkshop();
+    pushHistory();
     const report = window.Workshop.check(ws);
     ws.lastCheckAt = Date.now();
     addChat(ws, 'ai', '结构体检完成：' + report.grade + '。下面是具体问题。', report);
@@ -708,6 +845,12 @@
       '<section class="admin-card"><h3>结构检查看什么</h3><ul>' +
       COURSE.checks.map(function (x) { return '<li>' + x + '</li>'; }).join('') +
       '</ul></section>' +
+      '<section class="admin-card admin-card-wide"><h3>交互原则</h3><ul>' +
+      '<li>点卡片选中，操作条按需出现；卡片不堆按钮。</li>' +
+      '<li>拖把手移动，落点高亮；不拖拽也能用“类型 / 挂到”完成。</li>' +
+      '<li>双击就地编辑，⌘Z 撤销，误操作可回退。</li>' +
+      '<li>论点—论证—论据固定纵向树，SVG 连线减少歧义。</li>' +
+      '</ul></section>' +
       '</div>' +
       '<section class="admin-section"><div class="admin-section-head"><h3>卡片类型</h3><small>自动归类后可以手动改</small></div>' +
       '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>类型</th><th>作用</th></tr></thead><tbody>' +
@@ -720,21 +863,158 @@
   }
 
   /* ---------------- 交互 ---------------- */
+  function selectNode(id) {
+    if (ui.selectedNodeId === id) return;
+    if (ui.editingNodeId && ui.editingNodeId !== id) saveEdit(ui.editingNodeId);
+    ui.selectedNodeId = id;
+    render();
+  }
+
+  function startEdit(id) {
+    if (ui.editingNodeId === id) return;
+    if (ui.editingNodeId) saveEdit(ui.editingNodeId);
+    ui.selectedNodeId = id;
+    ui.editingNodeId = id;
+    ui.cancelEdit = false;
+    render();
+    const edit = document.getElementById('node-edit');
+    if (edit) {
+      edit.focus();
+      edit.setSelectionRange(edit.value.length, edit.value.length);
+      edit.style.height = 'auto';
+      edit.style.height = edit.scrollHeight + 'px';
+    }
+  }
+
+  function saveEdit(id) {
+    const ws = ensureWorkshop();
+    const node = wsNode(ws, id);
+    const edit = document.getElementById('node-edit');
+    if (!node) { ui.editingNodeId = null; return; }
+    if (!edit) { ui.editingNodeId = null; render(); return; }
+    const text = edit.value.trim();
+    if (!text) {
+      toast('卡片不能为空。');
+      edit.focus();
+      return;
+    }
+    if (text !== node.text) {
+      pushHistory();
+      node.text = text;
+      node.full = text;
+      if (node.type === 'claim') ws.thesis = text;
+      markDirty(ws);
+      save();
+    }
+    ui.editingNodeId = null;
+    ui.cancelEdit = false;
+    render();
+  }
+
+  function cancelEdit() {
+    ui.cancelEdit = true;
+    ui.editingNodeId = null;
+    render();
+    setTimeout(function () { ui.cancelEdit = false; }, 160);
+  }
+
+  function findDropZone(x, y, node) {
+    const under = document.elementFromPoint(x, y);
+    if (!under) return null;
+    let zone = under.closest('[data-drop]');
+    if (!zone) return null;
+    if (zone.dataset.drop === 'attach' && node.type !== 'evidence') {
+      return zone.closest('.board-panel').querySelector('[data-drop="reason"]');
+    }
+    return zone;
+  }
+
+  function setDropHighlight(zone) {
+    document.querySelectorAll('[data-drop].is-drop').forEach(function (z) {
+      z.classList.remove('is-drop');
+      delete z.dataset.dropLabel;
+    });
+    if (!zone) return;
+    const labels = {
+      attach: '挂到这条论证',
+      claim: '设为中心论点',
+      reason: '放到论证链',
+      evidence: '放回论据池',
+      counter: '放到质疑区',
+      other: '放到想法池'
+    };
+    zone.dataset.dropLabel = labels[zone.dataset.drop] || '放到这里';
+    zone.classList.add('is-drop');
+  }
+
+  function cleanupDrag(drag) {
+    if (!drag) return;
+    if (drag.ghost && drag.ghost.parentNode) drag.ghost.parentNode.removeChild(drag.ghost);
+    if (drag.card) drag.card.classList.remove('is-drag-source');
+    document.body.classList.remove('is-dragging');
+    document.querySelectorAll('[data-drop].is-drop').forEach(function (z) {
+      z.classList.remove('is-drop');
+      delete z.dataset.dropLabel;
+    });
+    ui.drag = null;
+  }
+
+  function applyDrop(zone, id) {
+    const kind = zone.dataset.drop;
+    if (kind === 'attach') setNodeParent(id, zone.dataset.reasonId);
+    else if (kind === 'claim') setNodeType(id, 'claim');
+    else if (kind === 'reason') setNodeType(id, 'reason');
+    else if (kind === 'evidence') setNodeType(id, 'evidence');
+    else if (kind === 'counter') setNodeType(id, 'counter');
+    else if (kind === 'other') setNodeType(id, 'other');
+  }
+
   document.addEventListener('click', function (e) {
+    const card = e.target.closest('.node-card');
+    if (card && !e.target.closest('[data-drag-handle]') && !e.target.closest('textarea') && !e.target.closest('select') && !e.target.closest('button')) {
+      if (Date.now() < (ui.suppressClickUntil || 0)) return;
+      selectNode(card.dataset.nodeId);
+      return;
+    }
+    if (e.target.closest('.board-panel') && !e.target.closest('.node-card') && !e.target.closest('[data-action]')) {
+      if (ui.selectedNodeId) {
+        ui.selectedNodeId = null;
+        render();
+      }
+      return;
+    }
+
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
     const action = el.dataset.action;
 
     if (action === 'home') { navigate('#/'); return; }
     if (action === 'admin') { navigate('#/admin'); return; }
+    if (action === 'undo') { undo(); return; }
+    if (action === 'redo') { redo(); return; }
+    if (action === 'help') { ui.helpOpen = true; render(); return; }
+    if (action === 'close-help') {
+      if (e.target.closest('.help-modal') && !e.target.closest('[data-action="close-help"]')) return;
+      ui.helpOpen = false;
+      render();
+      return;
+    }
+    if (action === 'deselect') {
+      ui.selectedNodeId = null;
+      render();
+      return;
+    }
     if (action === 'workshop-mode') { initWorkshop(el.dataset.mode); return; }
     if (action === 'workshop-reset') {
       if (!confirm('重选方式会清空当前聊天和思路图，确定吗？')) return;
       S.workshop = null;
       ui.candidate = null;
       ui.editingNodeId = null;
+      ui.selectedNodeId = null;
       ui.chatDraft = '';
       ui.showExport = false;
+      history = [];
+      future = [];
       save();
       render();
       return;
@@ -744,8 +1024,11 @@
       S.workshop = null;
       ui.candidate = null;
       ui.editingNodeId = null;
+      ui.selectedNodeId = null;
       ui.chatDraft = '';
       ui.showExport = false;
+      history = [];
+      future = [];
       save();
       render();
       return;
@@ -803,37 +1086,27 @@
       toast('提纲已下载。');
       return;
     }
+    if (action === 'make-claim') { setNodeType(el.dataset.id, 'claim'); return; }
     if (action === 'node-up') { moveNode(el.dataset.id, -1); return; }
     if (action === 'node-down') { moveNode(el.dataset.id, 1); return; }
-    if (action === 'edit-node') {
-      ui.editingNodeId = el.dataset.id;
-      render();
-      const edit = document.getElementById('node-edit');
-      if (edit) {
-        edit.focus();
-        edit.setSelectionRange(edit.value.length, edit.value.length);
-      }
-      return;
-    }
-    if (action === 'save-node') {
-      const edit = document.getElementById('node-edit');
-      if (!edit) return;
-      const ws = ensureWorkshop();
-      const node = wsNode(ws, el.dataset.id);
-      if (!node) return;
-      const text = edit.value.trim();
-      if (!text) { toast('卡片不能为空。'); return; }
-      node.text = text;
-      node.full = text;
-      if (node.type === 'claim') ws.thesis = text;
-      ui.editingNodeId = null;
-      markDirty(ws);
-      save();
-      render();
-      return;
-    }
-    if (action === 'cancel-edit') { ui.editingNodeId = null; render(); return; }
+    if (action === 'edit-node') { startEdit(el.dataset.id); return; }
+    if (action === 'save-node') { saveEdit(el.dataset.id); return; }
+    if (action === 'cancel-edit') { cancelEdit(); return; }
     if (action === 'delete-node') { deleteNode(el.dataset.id); return; }
+  });
+
+  document.addEventListener('dblclick', function (e) {
+    const card = e.target.closest('.node-card');
+    if (!card || e.target.closest('[data-drag-handle]') || e.target.closest('textarea')) return;
+    startEdit(card.dataset.nodeId);
+  });
+
+  document.addEventListener('focusout', function (e) {
+    if (!e.target || e.target.id !== 'node-edit') return;
+    const id = e.target.dataset.id;
+    setTimeout(function () {
+      if (ui.editingNodeId === id && !ui.cancelEdit) saveEdit(id);
+    }, 100);
   });
 
   document.addEventListener('change', function (e) {
@@ -848,75 +1121,139 @@
     if (e.target.id === 'chat-input') ui.chatDraft = e.target.value;
     else if (e.target.id === 'candidate-text' && ui.candidate) ui.candidate.text = e.target.value;
     else if (e.target.id === 'export-text') ui.exportText = e.target.value;
+    else if (e.target.id === 'node-edit') {
+      e.target.style.height = 'auto';
+      e.target.style.height = e.target.scrollHeight + 'px';
+    }
   });
 
   document.addEventListener('keydown', function (e) {
+    const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
+    if (e.target && e.target.id === 'node-edit') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelEdit();
+        return;
+      }
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        saveEdit(e.target.dataset.id);
+        return;
+      }
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (ui.showExport) { closeExport(); return; }
+      if (ui.helpOpen) { ui.helpOpen = false; render(); return; }
+      if (ui.editingNodeId) { cancelEdit(); return; }
+      if (ui.selectedNodeId) { ui.selectedNodeId = null; render(); return; }
+    }
     if (e.target && e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendChat();
       return;
     }
-    if (e.target && e.target.id === 'node-edit' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    const card = e.target.closest && e.target.closest('.node-card');
+    if (!card || typing || e.target.closest('button')) return;
+    const id = card.dataset.nodeId;
+    if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      const saveBtn = document.querySelector('[data-action="save-node"]');
-      if (saveBtn) saveBtn.click();
+      selectNode(id);
+    } else if (e.key.toLowerCase() === 'e') {
+      e.preventDefault();
+      startEdit(id);
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      deleteNode(id);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      moveNode(id, -1);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      moveNode(id, 1);
+    }
+  });
+
+  document.addEventListener('pointerdown', function (e) {
+    const handle = e.target.closest('[data-drag-handle]');
+    if (!handle) return;
+    const card = handle.closest('.node-card');
+    if (!card || card.classList.contains('is-editing')) return;
+    e.preventDefault();
+    const rect = card.getBoundingClientRect();
+    ui.drag = {
+      id: card.dataset.nodeId,
+      card: card,
+      handle: handle,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      width: rect.width,
+      active: false,
+      ghost: null,
+      zone: null
+    };
+    try { handle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+
+  document.addEventListener('pointermove', function (e) {
+    const drag = ui.drag;
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) < 6) return;
+      drag.active = true;
+      const ghost = drag.card.cloneNode(true);
+      ghost.classList.add('drag-ghost');
+      ghost.classList.remove('is-selected');
+      ghost.removeAttribute('tabindex');
+      ghost.style.width = drag.width + 'px';
+      document.body.appendChild(ghost);
+      drag.ghost = ghost;
+      drag.card.classList.add('is-drag-source');
+      document.body.classList.add('is-dragging');
+    }
+    if (drag.ghost) {
+      drag.ghost.style.left = (e.clientX - drag.offsetX) + 'px';
+      drag.ghost.style.top = (e.clientY - drag.offsetY) + 'px';
+    }
+    if (e.clientY < 90) window.scrollBy(0, -10);
+    else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 10);
+    const node = wsNode(ensureWorkshop(), drag.id);
+    if (node) {
+      drag.zone = findDropZone(e.clientX, e.clientY, node);
+      setDropHighlight(drag.zone);
+    }
+  });
+
+  function endPointerDrag(e) {
+    const drag = ui.drag;
+    if (!drag) return;
+    const wasActive = drag.active;
+    const dragNode = wsNode(ensureWorkshop(), drag.id);
+    const zone = wasActive && dragNode ? (findDropZone(e.clientX, e.clientY, dragNode) || drag.zone) : null;
+    cleanupDrag(drag);
+    if (!wasActive) {
+      selectNode(drag.id);
       return;
     }
-    if (e.key === 'Escape' && ui.showExport) {
-      closeExport();
-    }
-  });
+    ui.suppressClickUntil = Date.now() + 300;
+    if (zone) applyDrop(zone, drag.id);
+    else render();
+  }
 
-  document.addEventListener('dragstart', function (e) {
-    const card = e.target.closest('.node-card');
-    if (!card || card.classList.contains('is-editing')) {
-      e.preventDefault();
-      return;
-    }
-    ui.dragId = card.dataset.nodeId;
-    card.classList.add('is-dragging');
-    if (e.dataTransfer) {
-      e.dataTransfer.setData('text/plain', ui.dragId);
-      e.dataTransfer.effectAllowed = 'move';
-    }
-  });
-
-  document.addEventListener('dragend', function (e) {
-    const card = e.target.closest('.node-card');
-    if (card) card.classList.remove('is-dragging');
-    document.querySelectorAll('[data-drop].is-dragover').forEach(function (z) { z.classList.remove('is-dragover'); });
-    ui.dragId = null;
-  });
-
-  document.addEventListener('dragover', function (e) {
-    const zone = e.target.closest('[data-drop]');
-    if (!zone || !ui.dragId) return;
-    e.preventDefault();
-    zone.classList.add('is-dragover');
-  });
-
-  document.addEventListener('dragleave', function (e) {
-    const zone = e.target.closest('[data-drop]');
-    if (zone) zone.classList.remove('is-dragover');
-  });
-
-  document.addEventListener('drop', function (e) {
-    const zone = e.target.closest('[data-drop]');
-    if (!zone || !ui.dragId) return;
-    e.preventDefault();
-    const ws = ensureWorkshop();
-    const node = wsNode(ws, ui.dragId);
-    if (!node) return;
-    const kind = zone.dataset.drop;
-    if (kind === 'attach') {
-      if (node.type !== 'evidence') return;
-      setNodeParent(node.id, zone.dataset.reasonId);
-    } else if (kind === 'claim') setNodeType(node.id, 'claim');
-    else if (kind === 'reason') setNodeType(node.id, 'reason');
-    else if (kind === 'evidence') setNodeType(node.id, 'evidence');
-    else if (kind === 'counter') setNodeType(node.id, 'counter');
-    else if (kind === 'other') setNodeType(node.id, 'other');
-    ui.dragId = null;
+  document.addEventListener('pointerup', endPointerDrag);
+  document.addEventListener('pointercancel', function (e) {
+    const drag = ui.drag;
+    if (!drag) return;
+    cleanupDrag(drag);
+    render();
   });
 
   function route() {
@@ -941,6 +1278,11 @@
     scrollTop();
   }
 
+  let resizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(drawLinks, 120);
+  });
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeunload', save);
   route();
