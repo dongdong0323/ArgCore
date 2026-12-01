@@ -1,0 +1,947 @@
+/* 构思台：只管“把想法变成结构” */
+(function () {
+  const COURSE = window.COURSE;
+  const NEW_KEY = 'commentator-workshop-v2';
+  const OLD_KEY = 'commentator-academy-v1';
+  const app = document.getElementById('app');
+
+  function defaultState() {
+    return { v: 2, workshop: null };
+  }
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(NEW_KEY) || localStorage.getItem(OLD_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.workshop) return { v: 2, workshop: parsed.workshop };
+      return defaultState();
+    } catch (err) {
+      return defaultState();
+    }
+  }
+
+  let S = loadState();
+  let ui = {
+    view: 'workshop',
+    candidate: null,
+    editingNodeId: null,
+    dragId: null,
+    scrollChat: false,
+    scrollReport: false,
+    showExport: false,
+    exportText: '',
+    chatDraft: ''
+  };
+  let saveTimer = null;
+  let toastTimer = null;
+
+  function save() {
+    try {
+      localStorage.setItem(NEW_KEY, JSON.stringify(S));
+    } catch (err) { /* ignore */ }
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2400);
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+    });
+  }
+  function navigate(hash) {
+    if (location.hash === hash) route();
+    else location.hash = hash;
+  }
+  function scrollTop() {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  /* ---------------- 状态 ---------------- */
+  function wsId(prefix) {
+    return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function ensureWorkshop() {
+    if (!S.workshop || typeof S.workshop !== 'object') {
+      S.workshop = { mode: null, messages: [], nodes: [], thesis: '', createdAt: null, lastCheckAt: null };
+    }
+    const ws = S.workshop;
+    ws.messages = Array.isArray(ws.messages) ? ws.messages : [];
+    ws.nodes = Array.isArray(ws.nodes) ? ws.nodes : [];
+    ws.nodes.forEach(function (n, i) {
+      n.id = n.id || wsId('n');
+      n.type = n.type || 'other';
+      n.order = Number.isFinite(n.order) ? n.order : i + 1;
+    });
+    return ws;
+  }
+  function modeInfo(id) {
+    return COURSE.modes.find(function (m) { return m.id === id; }) || COURSE.modes[0];
+  }
+  function initWorkshop(mode) {
+    const info = modeInfo(mode);
+    const first = info.id === 'thesis-first'
+      ? '先写下你的中心论点：支持、反对、辩证都可以。用一句“我认为……”说说看。'
+      : '先把脑子里零碎的想法一句一句倒出来，不用完整，也不用急着下结论。我会先把它们归归类。';
+    S.workshop = {
+      mode: info.id,
+      messages: [{ id: wsId('m'), role: 'ai', text: first }],
+      nodes: [],
+      thesis: '',
+      createdAt: Date.now(),
+      lastCheckAt: null
+    };
+    ui.candidate = null;
+    ui.editingNodeId = null;
+    ui.showExport = false;
+    ui.chatDraft = '';
+    save();
+    render();
+    const input = document.getElementById('chat-input');
+    if (input) input.focus();
+  }
+  function wsClaim(ws) {
+    return ws.nodes.find(function (n) { return n.type === 'claim'; });
+  }
+  function wsReasons(ws) {
+    return ws.nodes.filter(function (n) { return n.type === 'reason'; }).sort(function (a, b) { return a.order - b.order; });
+  }
+  function wsEvidence(ws) {
+    return ws.nodes.filter(function (n) { return n.type === 'evidence'; });
+  }
+  function wsNode(ws, id) {
+    return ws.nodes.find(function (n) { return n.id === id; });
+  }
+  function wsOrder(ws, type, parentId) {
+    const same = ws.nodes.filter(function (n) {
+      return n.type === type && (type !== 'evidence' || n.parentId === parentId);
+    });
+    return same.reduce(function (m, n) { return Math.max(m, n.order || 0); }, 0) + 1;
+  }
+  function wsCount(ws) {
+    return {
+      claim: ws.nodes.filter(function (n) { return n.type === 'claim'; }).length,
+      reason: ws.nodes.filter(function (n) { return n.type === 'reason'; }).length,
+      evidence: ws.nodes.filter(function (n) { return n.type === 'evidence'; }).length,
+      counter: ws.nodes.filter(function (n) { return n.type === 'counter'; }).length,
+      other: ws.nodes.filter(function (n) { return n.type === 'other'; }).length
+    };
+  }
+  function markDirty(ws) {
+    ws.lastCheckAt = null;
+  }
+
+  /* ---------------- 页面骨架 ---------------- */
+  function headerHTML() {
+    const ws = ensureWorkshop();
+    const c = ws.mode ? wsCount(ws) : { claim: 0, reason: 0, evidence: 0 };
+    return (
+      '<header class="masthead">' +
+      '<div class="masthead-inner">' +
+      '<a class="brand" href="#/" aria-label="回到构思台">' +
+      '<span class="brand-seal">评</span>' +
+      '<span class="brand-text"><span class="brand-kicker">评论员养成计划</span><span class="brand-sub">IDEA WORKSHOP</span></span>' +
+      '</a>' +
+      '<div class="issue-line"><span class="issue-no">时事评论 · 构思台</span><span class="issue-date">NO. 001</span></div>' +
+      '<div class="hud">' +
+      '<div class="hud-item"><b>' + c.claim + '</b><span>论点</span></div>' +
+      '<div class="hud-item"><b>' + c.reason + '</b><span>论证</span></div>' +
+      '<div class="hud-item"><b>' + c.evidence + '</b><span>论据</span></div>' +
+      '</div>' +
+      '</div>' +
+      '</header>'
+    );
+  }
+
+  function footerHTML() {
+    const onAdmin = ui.view === 'admin';
+    return (
+      '<footer class="site-foot"><span>评论员养成计划 · 构思台</span><span class="foot-right">' +
+      '<span>本地规则演示</span>' +
+      '<button type="button" class="text-btn" data-action="' + (onAdmin ? 'home' : 'admin') + '">' + (onAdmin ? '返回构思台' : '管理员模式') + '</button>' +
+      (onAdmin ? '' : '<button type="button" class="text-btn" data-action="reset">清空构思</button>') +
+      '</span></footer>' +
+      '<div id="toast" class="toast" role="status" aria-live="polite"></div>'
+    );
+  }
+
+  function render() {
+    const content = ui.view === 'admin' ? adminHTML() : workshopHTML();
+    app.innerHTML = headerHTML() +
+      '<main class="main main--full">' + content + '</main>' +
+      footerHTML() +
+      (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '');
+    if (ui.chatDraft) {
+      const input = document.getElementById('chat-input');
+      if (input) input.value = ui.chatDraft;
+    }
+    if (ui.view === 'workshop' && !ui.scrollReport) {
+      const chat = document.getElementById('chat-messages');
+      if (chat) chat.scrollTop = chat.scrollHeight;
+    }
+    if (ui.scrollChat) {
+      const chat = document.getElementById('chat-messages');
+      if (chat) chat.scrollTop = chat.scrollHeight;
+      ui.scrollChat = false;
+    }
+    if (ui.scrollReport) {
+      const chat = document.getElementById('chat-messages');
+      const report = chat && chat.querySelector('.chat-report:last-of-type');
+      if (chat && report) {
+        chat.scrollTop = report.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop - 6;
+      }
+      ui.scrollReport = false;
+    }
+  }
+
+  /* ---------------- 题目 ---------------- */
+  function promptHTML() {
+    return (
+      '<section class="prompt-card" id="prompt">' +
+      '<div class="prompt-head"><span>作文题目</span><small>材料就是材料，重点由你自己找</small></div>' +
+      '<p class="prompt-text">' + COURSE.materialHtml + '</p>' +
+      '</section>'
+    );
+  }
+
+  /* ---------------- 构思台 ---------------- */
+  function workshopHTML() {
+    const ws = ensureWorkshop();
+    if (!ws.mode) {
+      return (
+        '<header class="level-head level-head--simple"><h2 class="level-tag">构思台</h2></header>' +
+        '<p class="workshop-deck">' + COURSE.deck + '</p>' +
+        promptHTML() +
+        modeSelectHTML()
+      );
+    }
+    return (
+      '<div class="workshop-titlebar"><h2>构思台</h2><span>' + COURSE.deck + '</span></div>' +
+      promptHTML() +
+      stepbarHTML(ws) +
+      '<div class="workshop-bar">' +
+      '<div><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
+      '<div class="workshop-bar-right"><span class="workshop-count">论点 ' + wsCount(ws).claim + ' · 论证 ' + wsCount(ws).reason + ' · 论据 ' + wsCount(ws).evidence + '</span><button type="button" class="text-btn" data-action="workshop-reset">重选方式</button></div>' +
+      '</div>' +
+      '<div class="workshop-grid">' + boardHTML(ws) + chatHTML(ws) + '</div>' +
+      '<div class="workshop-actions">' +
+      '<button type="button" class="btn btn-primary" data-action="check-structure">检查结构 / 找茬<span class="btn-arrow">→</span></button>' +
+      '<button type="button" class="btn btn-ghost" data-action="synthesize">' + (ws.mode === 'ideas-first' ? '汇总成论点' : '查看 / 修改论点') + '</button>' +
+      '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
+      '</div>' +
+      '<p class="workshop-footnote">所有内容自动保存在本机。检查是建议，不是评分；你可以保留自己的判断。</p>'
+    );
+  }
+
+  function modeSelectHTML() {
+    return (
+      '<section class="mode-select">' +
+      '<div class="mode-lede"><span>两种开始方式</span><p>没有标准顺序。你习惯先想清楚，还是先说出来再整理？</p></div>' +
+      '<div class="mode-grid">' +
+      COURSE.modes.map(function (m) {
+        return (
+          '<button type="button" class="mode-card" data-action="workshop-mode" data-mode="' + m.id + '">' +
+          '<span class="mode-num">' + (m.id === 'thesis-first' ? 'A' : 'B') + '</span>' +
+          '<h3>' + m.name + '</h3>' +
+          '<p>' + m.desc + '</p>' +
+          '<span class="mode-flow">' + m.flow + '</span>' +
+          '<span class="mode-start">用这种方式开始 →</span>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>' +
+      '<p class="mode-note">助手会自动把每句话标成“论点 / 论证 / 论据 / 质疑”，但最后怎么摆，由你决定。</p>' +
+      '</section>'
+    );
+  }
+
+  function stepbarHTML(ws) {
+    const c = wsCount(ws);
+    const linked = wsEvidence(ws).some(function (e) {
+      return wsReasons(ws).some(function (r) { return r.id === e.parentId; });
+    });
+    const raw = [
+      ws.messages.some(function (m) { return m.role === 'user'; }),
+      !!wsClaim(ws),
+      c.reason >= 2 && linked,
+      !!ws.lastCheckAt
+    ];
+    let ok = true;
+    const done = raw.map(function (v) {
+      ok = ok && v;
+      return ok;
+    });
+    const current = done.indexOf(false);
+    return (
+      '<div class="stepbar" aria-label="构思进度">' +
+      COURSE.stages.map(function (s, i) {
+        return (
+          '<div class="step-item' + (done[i] ? ' is-done' : '') + (i === current ? ' is-current' : '') + '">' +
+          '<span class="step-dot">' + (done[i] ? '✓' : i + 1) + '</span>' +
+          '<span class="step-body"><b>' + s.name + '</b><small>' + s.hint + '</small></span>' +
+          (i < COURSE.stages.length - 1 ? '<span class="step-line"></span>' : '') +
+          '</div>'
+        );
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  /* ---------------- 思路图 ---------------- */
+  function boardHTML(ws) {
+    const claim = wsClaim(ws);
+    const reasons = wsReasons(ws);
+    const evidence = wsEvidence(ws);
+    const unlinked = evidence.filter(function (e) {
+      return !reasons.some(function (r) { return r.id === e.parentId; });
+    });
+    const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
+    const others = ws.nodes.filter(function (n) { return n.type === 'other'; });
+    const reasonBlocks = reasons.length
+      ? reasons.map(function (r) {
+          const children = evidence.filter(function (e) { return e.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
+          return (
+            '<div class="reason-block" data-drop="attach" data-reason-id="' + r.id + '">' +
+            nodeCardHTML(r, ws) +
+            '<div class="evidence-children">' +
+            (children.length ? children.map(function (e) { return nodeCardHTML(e, ws); }).join('') : '<span class="evidence-empty">把论据拖到这里</span>') +
+            '</div>' +
+            '</div>'
+          );
+        }).join('')
+      : '<div class="empty-slot">还没有论证。在右边继续聊，或把“想法池”里的卡片拖到这里。</div>';
+
+    return (
+      '<section class="board-panel">' +
+      '<div class="board-head"><div><b>思路图</b><small>拖动卡片调整；论据可以挂到某条论证下</small></div><span class="board-tip">' + (claim ? '论点已就位' : '先找一句中心论点') + '</span></div>' +
+      '<div class="board-scroll">' +
+      '<div class="board-claim" data-drop="claim">' +
+      '<div class="board-label"><span>中心论点</span><small>一句话，带着整张图</small></div>' +
+      (claim ? nodeCardHTML(claim, ws) : '<div class="claim-empty">还没有中心论点。在右侧写一句判断，或点下方“汇总成论点”。</div>') +
+      '</div>' +
+      '<div class="board-label"><span>论证链</span><small>每条论证下面可以挂论据</small></div>' +
+      '<div class="reason-list" data-drop="reason">' + reasonBlocks + '</div>' +
+      '<div class="board-pools">' +
+      '<div class="board-pool" data-drop="evidence"><div class="pool-head"><span>论据池</span><small>' + unlinked.length + ' 条未归位</small></div>' +
+      (unlinked.length ? unlinked.sort(function (a, b) { return a.order - b.order; }).map(function (e) { return nodeCardHTML(e, ws); }).join('') : '<span class="pool-empty">暂时没有待归位的论据</span>') +
+      '</div>' +
+      '<div class="board-pool" data-drop="counter"><div class="pool-head"><span>质疑 / 反方</span><small>不是必须，但很有用</small></div>' +
+      (counters.length ? counters.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '<span class="pool-empty">可以写一句“有人可能会说……”</span>') +
+      '</div>' +
+      '<div class="board-pool" data-drop="other"><div class="pool-head"><span>想法池</span><small>还没归类的碎片</small></div>' +
+      (others.length ? others.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '<span class="pool-empty">零碎想法会先到这里</span>') +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function nodeCardHTML(node, ws) {
+    const editing = ui.editingNodeId === node.id;
+    const suggested = node.type === 'other' && node.suggestedType && node.suggestedType !== 'other'
+      ? '<span class="node-suggested">AI 觉得像' + (window.Workshop.TYPE_LABEL[node.suggestedType] || '想法') + '</span>'
+      : '';
+    let tools = '';
+    if (!editing) {
+      const updown = node.type === 'claim' ? '' :
+        '<button type="button" class="node-btn" data-action="node-up" data-id="' + node.id + '" title="上移">↑</button>' +
+        '<button type="button" class="node-btn" data-action="node-down" data-id="' + node.id + '" title="下移">↓</button>';
+      const parent = node.type === 'evidence'
+        ? '<select class="node-select" data-action="set-parent" data-id="' + node.id + '" title="挂到哪条论证">' +
+          '<option value="">未归位</option>' +
+          wsReasons(ws).map(function (r) {
+            return '<option value="' + r.id + '"' + (node.parentId === r.id ? ' selected' : '') + '>' + esc(r.text.slice(0, 18)) + '</option>';
+          }).join('') +
+          '</select>'
+        : '';
+      const typeSelect = '<select class="node-select" data-action="set-type" data-id="' + node.id + '" title="把这张卡片归为">' +
+        ['claim', 'reason', 'evidence', 'counter', 'other'].map(function (t) {
+          return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + (window.Workshop.TYPE_LABEL[t] || t) + '</option>';
+        }).join('') + '</select>';
+      tools = '<div class="node-tools">' + updown + parent + typeSelect +
+        '<button type="button" class="node-btn" data-action="edit-node" data-id="' + node.id + '">改</button>' +
+        '<button type="button" class="node-btn node-del" data-action="delete-node" data-id="' + node.id + '">删</button>' +
+        '</div>';
+    }
+    const body = editing
+      ? '<textarea id="node-edit" class="node-edit" data-id="' + node.id + '">' + esc(node.text) + '</textarea>' +
+        '<div class="node-edit-actions"><button type="button" class="btn btn-primary btn-mini" data-action="save-node" data-id="' + node.id + '">保存</button><button type="button" class="btn btn-ghost btn-mini" data-action="cancel-edit">取消</button></div>'
+      : '<p class="node-text">' + esc(node.text) + '</p>' + tools;
+    return (
+      '<article class="node-card type-' + node.type + (editing ? ' is-editing' : '') + '" draggable="' + (editing ? 'false' : 'true') + '" data-node-id="' + node.id + '">' +
+      '<div class="node-meta"><span class="node-type">' + (window.Workshop.TYPE_LABEL[node.type] || '想法') + '</span>' + suggested + '</div>' +
+      body +
+      '</article>'
+    );
+  }
+
+  /* ---------------- 聊天 ---------------- */
+  function chatHTML(ws) {
+    const chips = ws.mode === 'thesis-first'
+      ? ['我认为……', '因为……', '比如……', '有人可能会说……']
+      : ['我觉得……', '问题在于……', '比如说……', '但是……'];
+    return (
+      '<aside class="chat-panel">' +
+      '<div class="chat-head"><div><b>AI 构思助手</b><small>本地演示</small></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
+      '<div class="chat-messages" id="chat-messages">' + ws.messages.map(chatMessageHTML).join('') + '</div>' +
+      candidateHTML() +
+      '<div class="chat-quick">' + chips.map(function (c) {
+        return '<button type="button" class="chat-chip" data-action="chat-chip" data-text="' + esc(c) + '">' + c + '</button>';
+      }).join('') + '</div>' +
+      '<div class="chat-input"><textarea id="chat-input" rows="2" placeholder="写下你的想法，一句一句来……">' + esc(ui.chatDraft) + '</textarea><button type="button" class="btn btn-primary btn-send" data-action="chat-send">发送</button></div>' +
+      '<div class="chat-foot">Enter 发送 · Shift + Enter 换行</div>' +
+      '</aside>'
+    );
+  }
+
+  function chatMessageHTML(m) {
+    const report = m.report ? reportHTML(m.report) : '';
+    return (
+      '<div class="chat-msg ' + (m.role === 'ai' ? 'is-ai' : 'is-user') + '">' +
+      '<span class="chat-avatar">' + (m.role === 'ai' ? 'AI' : '我') + '</span>' +
+      '<div class="chat-bubble"><p>' + esc(m.text) + '</p>' + report + '</div>' +
+      '</div>'
+    );
+  }
+
+  function reportHTML(report) {
+    return (
+      '<div class="chat-report">' +
+      '<div class="report-top"><span class="report-score">' + report.score + '</span><div><b>' + report.grade + '</b><span>结构完整度</span></div></div>' +
+      '<ul class="report-issues">' +
+      report.issues.map(function (issue) {
+        return '<li class="issue-' + issue.level + '">' + esc(issue.text) + '</li>';
+      }).join('') +
+      '</ul>' +
+      '<div class="report-stats">论点 ' + (report.stats.claim ? '1' : '0') + ' · 论证 ' + report.stats.reasons + ' · 论据 ' + report.stats.evidence + ' · 未归位 ' + report.stats.unlinked + '</div>' +
+      '</div>'
+    );
+  }
+
+  function candidateHTML() {
+    if (!ui.candidate) return '';
+    return (
+      '<div class="candidate-panel">' +
+      '<div class="candidate-head"><span>汇总成一句论点</span><small>可以直接改</small></div>' +
+      '<textarea id="candidate-text" class="candidate-text">' + esc(ui.candidate.text) + '</textarea>' +
+      '<div class="candidate-actions"><button type="button" class="btn btn-primary btn-mini" data-action="adopt-thesis">采用为中心论点</button><button type="button" class="btn btn-ghost btn-mini" data-action="cancel-candidate">再想想</button></div>' +
+      '</div>'
+    );
+  }
+
+  function addChat(ws, role, text, report) {
+    ws.messages.push({ id: wsId('m'), role: role, text: text, report: report || null });
+  }
+
+  function sendChat() {
+    const ws = ensureWorkshop();
+    if (!ws.mode) return;
+    const input = document.getElementById('chat-input');
+    const text = (input ? input.value : ui.chatDraft).trim();
+    if (!text) {
+      toast('先写一句，再发送。');
+      return;
+    }
+    const claim = wsClaim(ws);
+    const type = window.Workshop.classify(text);
+    const nodeText = window.Workshop.summarize(text, type);
+    const node = {
+      id: wsId('n'),
+      text: nodeText,
+      full: text,
+      type: type,
+      suggestedType: type,
+      parentId: null,
+      order: 0,
+      createdAt: Date.now()
+    };
+
+    if (ws.mode === 'ideas-first' && !claim) {
+      node.type = 'other';
+      node.suggestedType = type;
+    } else if (type === 'claim') {
+      if (claim) {
+        node.type = 'other';
+        node.suggestedType = 'claim';
+      } else {
+        node.type = 'claim';
+        ws.thesis = node.text;
+      }
+    } else if (type === 'reason') {
+      node.type = claim ? 'reason' : 'other';
+      node.suggestedType = 'reason';
+    } else if (type === 'evidence') {
+      node.type = 'evidence';
+    } else if (type === 'counter') {
+      node.type = 'counter';
+    } else {
+      node.type = 'other';
+    }
+    if (node.type === 'reason') node.parentId = claim ? claim.id : null;
+    if (node.type === 'claim') node.order = 0;
+    else node.order = wsOrder(ws, node.type, node.parentId);
+
+    ws.nodes.push(node);
+    addChat(ws, 'user', text);
+    addChat(ws, 'ai', window.Workshop.replyFor(type, { nodes: ws.nodes, mode: ws.mode, placement: node.type }));
+    markDirty(ws);
+    ui.candidate = null;
+    ui.chatDraft = '';
+    if (input) input.value = '';
+    save();
+    ui.scrollChat = true;
+    render();
+    const next = document.getElementById('chat-input');
+    if (next) next.focus();
+  }
+
+  function setNodeType(id, type) {
+    const ws = ensureWorkshop();
+    const node = wsNode(ws, id);
+    if (!node) return;
+    const claim = wsClaim(ws);
+    if (type === 'claim') {
+      if (claim && claim.id !== node.id) {
+        claim.type = 'other';
+        claim.suggestedType = 'claim';
+        claim.parentId = null;
+      }
+      node.type = 'claim';
+      node.parentId = null;
+      node.order = 0;
+      ws.thesis = node.text;
+    } else if (type === 'reason') {
+      node.type = 'reason';
+      node.parentId = claim ? claim.id : null;
+      node.order = wsOrder(ws, 'reason', null);
+    } else if (type === 'evidence') {
+      node.type = 'evidence';
+      node.parentId = null;
+      node.order = wsOrder(ws, 'evidence', null);
+    } else if (type === 'counter') {
+      node.type = 'counter';
+      node.parentId = null;
+      node.order = wsOrder(ws, 'counter', null);
+    } else {
+      node.type = 'other';
+      node.parentId = null;
+      node.order = wsOrder(ws, 'other', null);
+    }
+    ws.thesis = wsClaim(ws) ? wsClaim(ws).text : '';
+    markDirty(ws);
+    save();
+    render();
+  }
+
+  function setNodeParent(id, parentId) {
+    const ws = ensureWorkshop();
+    const node = wsNode(ws, id);
+    if (!node) return;
+    node.type = 'evidence';
+    node.parentId = parentId || null;
+    node.order = wsOrder(ws, 'evidence', node.parentId);
+    markDirty(ws);
+    save();
+    render();
+  }
+
+  function moveNode(id, dir) {
+    const ws = ensureWorkshop();
+    const node = wsNode(ws, id);
+    if (!node) return;
+    const siblings = ws.nodes
+      .filter(function (n) {
+        return n.type === node.type && (node.type !== 'evidence' || n.parentId === node.parentId);
+      })
+      .sort(function (a, b) { return a.order - b.order; });
+    const index = siblings.findIndex(function (n) { return n.id === id; });
+    const swap = index + dir;
+    if (index < 0 || swap < 0 || swap >= siblings.length) return;
+    const a = siblings[index];
+    const b = siblings[swap];
+    const t = a.order;
+    a.order = b.order;
+    b.order = t;
+    markDirty(ws);
+    save();
+    render();
+  }
+
+  function deleteNode(id) {
+    const ws = ensureWorkshop();
+    const node = wsNode(ws, id);
+    if (!node) return;
+    ws.nodes = ws.nodes.filter(function (n) { return n.id !== id; });
+    ws.nodes.forEach(function (n) {
+      if (n.parentId === id) n.parentId = null;
+    });
+    ws.thesis = wsClaim(ws) ? wsClaim(ws).text : '';
+    ui.candidate = null;
+    markDirty(ws);
+    save();
+    render();
+  }
+
+  function adoptThesis() {
+    const ws = ensureWorkshop();
+    const area = document.getElementById('candidate-text');
+    if (!area) return;
+    const text = area.value.trim();
+    if (text.length < 8) {
+      toast('论点太短了，至少写一句完整的话。');
+      return;
+    }
+    let claim = wsClaim(ws);
+    if (claim) {
+      claim.text = text;
+      claim.full = text;
+    } else {
+      claim = {
+        id: wsId('n'),
+        text: text,
+        full: text,
+        type: 'claim',
+        suggestedType: 'claim',
+        parentId: null,
+        order: 0,
+        createdAt: Date.now()
+      };
+      ws.nodes.push(claim);
+    }
+    ws.thesis = text;
+    ui.candidate = null;
+    addChat(ws, 'ai', '已采用为中心论点。现在把论证拖到它下面，或者继续在右边补理由。');
+    markDirty(ws);
+    save();
+    ui.scrollChat = true;
+    render();
+  }
+
+  function synthThesis() {
+    const ws = ensureWorkshop();
+    if (!ws.messages.some(function (m) { return m.role === 'user'; })) {
+      toast('先在右边写几句想法，再来汇总。');
+      return;
+    }
+    ui.candidate = window.Workshop.synthesize(ws);
+    render();
+    const area = document.getElementById('candidate-text');
+    if (area) {
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
+    }
+  }
+
+  function checkStructure() {
+    const ws = ensureWorkshop();
+    const report = window.Workshop.check(ws);
+    ws.lastCheckAt = Date.now();
+    addChat(ws, 'ai', '结构体检完成：' + report.grade + '。下面是具体问题。', report);
+    save();
+    ui.scrollReport = true;
+    render();
+  }
+
+  function openExport() {
+    const ws = ensureWorkshop();
+    if (!wsClaim(ws)) {
+      toast('先有一个中心论点，再导出提纲。');
+      return;
+    }
+    ui.exportText = '《' + COURSE.title + '》构思提纲\n\n' + window.Workshop.exportOutline(ws);
+    ui.showExport = true;
+    render();
+    const area = document.getElementById('export-text');
+    if (area) area.focus();
+  }
+
+  function closeExport() {
+    ui.showExport = false;
+    render();
+  }
+
+  function exportModalHTML() {
+    return (
+      '<div class="modal-backdrop" data-action="close-export">' +
+      '<div class="export-modal" role="dialog" aria-modal="true" aria-label="写作提纲">' +
+      '<div class="export-head"><div><b>写作提纲</b><small>可以继续改，再复制到作文纸上扩写</small></div><button type="button" class="modal-close" data-action="close-export">×</button></div>' +
+      '<textarea id="export-text" class="export-text">' + esc(ui.exportText) + '</textarea>' +
+      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="copy-export">复制提纲</button><button type="button" class="btn btn-ghost" data-action="download-export">下载 .md</button><button type="button" class="btn btn-ghost" data-action="close-export">关闭</button></div>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  /* ---------------- 管理员总览 ---------------- */
+  function adminHTML() {
+    const ws = ensureWorkshop();
+    const c = ws.mode ? wsCount(ws) : { claim: 0, reason: 0, evidence: 0 };
+    const flow = ['选模式', '说想法', '自动归类', '收论点', '搭论证', '检查 / 找茬', '导出提纲'];
+    return (
+      '<div class="admin-head"><div class="admin-kicker">管理员模式 · 只读总览</div><h2 class="level-tag">构思台框架</h2>' +
+      '<p class="admin-lede">这里不是闯关，也不要求一页页写。整个产品只围绕一件事：让学生把零散想法变成一条可检查、可导出的论证链。</p></div>' +
+      '<div class="admin-stats">' +
+      '<div><b>2</b><span>起步方式</span></div>' +
+      '<div><b>5</b><span>卡片类型</span></div>' +
+      '<div><b>4</b><span>构思阶段</span></div>' +
+      '<div><b>1</b><span>作文题目</span></div>' +
+      '<div><b>' + (ws.mode ? (c.claim + c.reason + c.evidence + c.counter + c.other) : '0') + '</b><span>当前卡片</span></div>' +
+      '</div>' +
+      '<div class="admin-flow">' + flow.map(function (f, i) {
+        return '<span class="admin-flow-item">' + f + '</span>' + (i < flow.length - 1 ? '<span class="admin-flow-arrow">→</span>' : '');
+      }).join('') + '</div>' +
+      '<div class="admin-grid">' +
+      '<section class="admin-card"><h3>两种起步方式</h3>' +
+      COURSE.modes.map(function (m) { return '<p><b>' + m.tag + ' · ' + m.name + '</b><br>' + m.desc + '</p>'; }).join('') +
+      '<p class="admin-muted">两条路最后都落到同一张图：中心论点 → 论证链 → 论据。</p></section>' +
+      '<section class="admin-card"><h3>四个阶段</h3><ul>' +
+      COURSE.stages.map(function (s, i) { return '<li><b>' + (i + 1) + '. ' + s.name + '</b>：' + s.hint + '</li>'; }).join('') +
+      '</ul></section>' +
+      '<section class="admin-card"><h3>自动归类规则</h3><ul>' +
+      COURSE.classification.map(function (x) { return '<li><b>' + x.label + '</b>：' + x.rule + '</li>'; }).join('') +
+      '</ul><p class="admin-muted">这是本地规则，遇到反讽、双重否定或长句可能误判；学生可以用下拉框手动改。</p></section>' +
+      '<section class="admin-card"><h3>结构检查看什么</h3><ul>' +
+      COURSE.checks.map(function (x) { return '<li>' + x + '</li>'; }).join('') +
+      '</ul></section>' +
+      '</div>' +
+      '<section class="admin-section"><div class="admin-section-head"><h3>卡片类型</h3><small>自动归类后可以手动改</small></div>' +
+      '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>类型</th><th>作用</th></tr></thead><tbody>' +
+      COURSE.types.map(function (t) { return '<tr><td>' + t.label + '</td><td>' + t.desc + '</td></tr>'; }).join('') +
+      '</tbody></table></div></section>' +
+      '<section class="admin-section"><div class="admin-section-head"><h3>导出提纲包含什么</h3><small>学生最后拿走的东西</small></div>' +
+      '<div class="admin-card"><ul><li>中心论点</li><li>论证链（每条论证下面挂论据）</li><li>质疑 / 反方</li><li>还没归类的想法</li><li>一句话逻辑链</li><li>结构体检结果</li></ul></div></section>' +
+      '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button>' + (ws.mode ? '<span class="admin-muted">当前已有一次构思，打开会接着上次继续。</span>' : '') + '</div>'
+    );
+  }
+
+  /* ---------------- 交互 ---------------- */
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest('[data-action]');
+    if (!el || el.disabled) return;
+    const action = el.dataset.action;
+
+    if (action === 'home') { navigate('#/'); return; }
+    if (action === 'admin') { navigate('#/admin'); return; }
+    if (action === 'workshop-mode') { initWorkshop(el.dataset.mode); return; }
+    if (action === 'workshop-reset') {
+      if (!confirm('重选方式会清空当前聊天和思路图，确定吗？')) return;
+      S.workshop = null;
+      ui.candidate = null;
+      ui.editingNodeId = null;
+      ui.chatDraft = '';
+      ui.showExport = false;
+      save();
+      render();
+      return;
+    }
+    if (action === 'reset') {
+      if (!confirm('清空本次构思？聊天和思路图都会消失。')) return;
+      S.workshop = null;
+      ui.candidate = null;
+      ui.editingNodeId = null;
+      ui.chatDraft = '';
+      ui.showExport = false;
+      save();
+      render();
+      return;
+    }
+    if (action === 'chat-send') { sendChat(); return; }
+    if (action === 'chat-chip') {
+      ui.chatDraft = (ui.chatDraft + ' ' + el.dataset.text).trim();
+      const input = document.getElementById('chat-input');
+      if (input) {
+        input.value = ui.chatDraft;
+        input.focus();
+      }
+      return;
+    }
+    if (action === 'check-structure') { checkStructure(); return; }
+    if (action === 'synthesize') { synthThesis(); return; }
+    if (action === 'adopt-thesis') { adoptThesis(); return; }
+    if (action === 'cancel-candidate') { ui.candidate = null; render(); return; }
+    if (action === 'export') { openExport(); return; }
+    if (action === 'close-export') {
+      if (e.target.closest('.export-modal') && !e.target.closest('[data-action="close-export"]')) return;
+      closeExport();
+      return;
+    }
+    if (action === 'copy-export') {
+      const area = document.getElementById('export-text');
+      if (!area) return;
+      ui.exportText = area.value;
+      const done = function () { toast('提纲已复制。'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(area.value).then(done).catch(function () {
+          area.select();
+          document.execCommand('copy');
+          done();
+        });
+      } else {
+        area.select();
+        document.execCommand('copy');
+        done();
+      }
+      return;
+    }
+    if (action === 'download-export') {
+      const area = document.getElementById('export-text');
+      if (!area) return;
+      ui.exportText = area.value;
+      const blob = new Blob([area.value], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '构思提纲-' + new Date().toISOString().slice(0, 10) + '.md';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      toast('提纲已下载。');
+      return;
+    }
+    if (action === 'node-up') { moveNode(el.dataset.id, -1); return; }
+    if (action === 'node-down') { moveNode(el.dataset.id, 1); return; }
+    if (action === 'edit-node') {
+      ui.editingNodeId = el.dataset.id;
+      render();
+      const edit = document.getElementById('node-edit');
+      if (edit) {
+        edit.focus();
+        edit.setSelectionRange(edit.value.length, edit.value.length);
+      }
+      return;
+    }
+    if (action === 'save-node') {
+      const edit = document.getElementById('node-edit');
+      if (!edit) return;
+      const ws = ensureWorkshop();
+      const node = wsNode(ws, el.dataset.id);
+      if (!node) return;
+      const text = edit.value.trim();
+      if (!text) { toast('卡片不能为空。'); return; }
+      node.text = text;
+      node.full = text;
+      if (node.type === 'claim') ws.thesis = text;
+      ui.editingNodeId = null;
+      markDirty(ws);
+      save();
+      render();
+      return;
+    }
+    if (action === 'cancel-edit') { ui.editingNodeId = null; render(); return; }
+    if (action === 'delete-node') { deleteNode(el.dataset.id); return; }
+  });
+
+  document.addEventListener('change', function (e) {
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    if (el.dataset.action === 'set-type') setNodeType(el.dataset.id, el.value);
+    else if (el.dataset.action === 'set-parent') setNodeParent(el.dataset.id, el.value);
+  });
+
+  document.addEventListener('input', function (e) {
+    if (!e.target) return;
+    if (e.target.id === 'chat-input') ui.chatDraft = e.target.value;
+    else if (e.target.id === 'candidate-text' && ui.candidate) ui.candidate.text = e.target.value;
+    else if (e.target.id === 'export-text') ui.exportText = e.target.value;
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendChat();
+      return;
+    }
+    if (e.target && e.target.id === 'node-edit' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      const saveBtn = document.querySelector('[data-action="save-node"]');
+      if (saveBtn) saveBtn.click();
+      return;
+    }
+    if (e.key === 'Escape' && ui.showExport) {
+      closeExport();
+    }
+  });
+
+  document.addEventListener('dragstart', function (e) {
+    const card = e.target.closest('.node-card');
+    if (!card || card.classList.contains('is-editing')) {
+      e.preventDefault();
+      return;
+    }
+    ui.dragId = card.dataset.nodeId;
+    card.classList.add('is-dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.setData('text/plain', ui.dragId);
+      e.dataTransfer.effectAllowed = 'move';
+    }
+  });
+
+  document.addEventListener('dragend', function (e) {
+    const card = e.target.closest('.node-card');
+    if (card) card.classList.remove('is-dragging');
+    document.querySelectorAll('[data-drop].is-dragover').forEach(function (z) { z.classList.remove('is-dragover'); });
+    ui.dragId = null;
+  });
+
+  document.addEventListener('dragover', function (e) {
+    const zone = e.target.closest('[data-drop]');
+    if (!zone || !ui.dragId) return;
+    e.preventDefault();
+    zone.classList.add('is-dragover');
+  });
+
+  document.addEventListener('dragleave', function (e) {
+    const zone = e.target.closest('[data-drop]');
+    if (zone) zone.classList.remove('is-dragover');
+  });
+
+  document.addEventListener('drop', function (e) {
+    const zone = e.target.closest('[data-drop]');
+    if (!zone || !ui.dragId) return;
+    e.preventDefault();
+    const ws = ensureWorkshop();
+    const node = wsNode(ws, ui.dragId);
+    if (!node) return;
+    const kind = zone.dataset.drop;
+    if (kind === 'attach') {
+      if (node.type !== 'evidence') return;
+      setNodeParent(node.id, zone.dataset.reasonId);
+    } else if (kind === 'claim') setNodeType(node.id, 'claim');
+    else if (kind === 'reason') setNodeType(node.id, 'reason');
+    else if (kind === 'evidence') setNodeType(node.id, 'evidence');
+    else if (kind === 'counter') setNodeType(node.id, 'counter');
+    else if (kind === 'other') setNodeType(node.id, 'other');
+    ui.dragId = null;
+  });
+
+  function route() {
+    const hash = location.hash || '';
+    ui.showExport = false;
+    if (hash === '#/admin') {
+      ui.view = 'admin';
+      render();
+      scrollTop();
+      return;
+    }
+    if (hash && hash !== '#/' && hash !== '#/workshop') {
+      try {
+        history.replaceState(null, '', location.pathname + location.search + '#/');
+      } catch (err) {
+        location.hash = '#/';
+        return;
+      }
+    }
+    ui.view = 'workshop';
+    render();
+    scrollTop();
+  }
+
+  window.addEventListener('hashchange', route);
+  window.addEventListener('beforeunload', save);
+  route();
+})();
