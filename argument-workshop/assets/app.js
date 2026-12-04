@@ -271,8 +271,9 @@
     const prevRects = captureCardRects();
     const content = ui.view === 'admin' ? adminHTML() : workshopHTML();
     const landing = ui.view === 'workshop' && !(S.workshop && S.workshop.mode);
+    const workspace = ui.view === 'workshop' && !!(S.workshop && S.workshop.mode);
     app.innerHTML = headerHTML() +
-      '<main class="main main--full' + (landing ? ' main--landing' : '') + '">' + content + '</main>' +
+      '<main class="main main--full' + (landing ? ' main--landing' : '') + (workspace ? ' main--workspace' : '') + '">' + content + '</main>' +
       footerHTML() +
       (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '');
     if (ui.chatDraft) {
@@ -379,7 +380,6 @@
       );
     }
     return (
-      '<div class="workshop-titlebar"><h2>构思台</h2><span>' + COURSE.deck + '</span></div>' +
       '<div class="workshop-bar">' +
       '<div><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
       '<div class="workshop-bar-right">' +

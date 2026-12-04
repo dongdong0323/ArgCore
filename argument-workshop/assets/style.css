@@ -2352,3 +2352,23 @@ html[data-theme="light"] #app {
   }
   .mindmap-canvas { min-height: 420px; }
 }
+
+/* 工作区接近满屏：去掉标题行，把高度让给两张面板 */
+.main--workspace { padding-top: 18px; }
+@media (min-width: 1008px) {
+  .workshop-grid {
+    --workspace-h: clamp(600px, calc(100vh - 250px), 860px);
+    margin-top: 12px;
+  }
+  .workshop-actions {
+    margin-top: 10px;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .mindmap-canvas {
+    min-height: clamp(420px, calc(100vh - 560px), 560px);
+  }
+}
+@media (max-width: 1007px) {
+  .main--workspace { padding-top: 12px; }
+}
