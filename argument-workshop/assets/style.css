@@ -2287,3 +2287,36 @@ html[data-theme="light"] #app {
 @media (max-width: 760px) {
   .help-modal { max-height: 82vh; }
 }
+
+/* 无题目首页：垂直居中，避免只有两张卡时下半屏空洞 */
+.main--landing {
+  min-height: calc(100vh - 170px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+@media (max-height: 720px) {
+  .main--landing { justify-content: flex-start; min-height: 0; }
+}
+@media (max-width: 760px) {
+  .main--landing { min-height: calc(100vh - 150px); justify-content: flex-start; padding-top: 12vh; }
+}
+
+.admin-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 940px) { .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 导图宽度按画布比例分配，避免右侧论据被面板裁掉 */
+.mindmap-canvas { min-width: 0; width: 100%; }
+.mindmap-root { width: 27%; }
+.mindmap-branches { margin-left: 32%; }
+.mindmap-branch { gap: 4%; }
+.branch-reason { flex: 0 0 30%; width: 30%; }
+.branch-evidence { flex: 0 0 34%; width: 34%; }
+@media (max-width: 760px) {
+  .mindmap-canvas { min-width: 0; }
+  .mindmap-root { width: 100%; }
+  .mindmap-branches { margin-left: 0; }
+  .mindmap-branch { gap: 8px; }
+  .branch-reason { flex: 0 0 auto; width: 100%; }
+  .branch-evidence { flex: 0 0 auto; width: 100%; }
+}

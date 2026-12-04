@@ -89,7 +89,7 @@
     } else if (evidence.length === 0) {
       next = '能给其中一条理由配一个例子、数据或新闻吗？';
     } else if (unlinked.length) {
-      next = '还有论据没有归位。把它拖到某条论证上，或者用卡片上的“挂到”选择。';
+      next = '还有论据没有归位。把它拖到某条论证上，或者用操作条里的“挂到”选择。';
     } else {
       next = '结构差不多了。点“检查结构”，我来找找茬。';
     }
@@ -98,8 +98,8 @@
 
   function stanceOf(texts) {
     const t = texts.join(' ');
-    const pos = (t.match(/(支持|赞成|值得|应该|能让|鼓励|好处|习惯|有效|创新|不错|愿意)/g) || []).length;
-    const neg = (t.match(/(反对|不该|不能|标价|交易|功利|变味|消费|取消|问题|伤害|警惕|异化|怪|换积分|为了积分|变弱|奖励)/g) || []).length;
+    const pos = (t.match(/(支持|赞成|值得|应该|能让|鼓励|好处|有效|有利|必要|重要|合理|更好|愿意)/g) || []).length;
+    const neg = (t.match(/(反对|不该|不能|有害|问题|伤害|警惕|异化|变味|功利|取消|无效|不合理|更糟|危险)/g) || []).length;
     if (pos && neg) return '辩证';
     if (neg) return '反对';
     if (pos) return '支持';
@@ -142,14 +142,16 @@
     const reasonText = reason ? stripReason(reason.text) : '';
 
     let text;
-    if (stance === '支持') {
-      text = '我认为，善行银行用积分记录善行，能让学生更愿意做好事；只要规则透明，这种做法值得尝试。';
+    if (reasonText) {
+      text = '我认为，' + reasonText + '；因此，这件事值得认真对待。';
+    } else if (stance === '支持') {
+      text = '我认为，这件事总体值得支持；关键在于规则是否清楚、是否真正带来好处。';
     } else if (stance === '反对') {
-      text = '我认为，善行银行把善行折算成可兑换的积分，容易让善意变成“为了积分”的交易；学校应当把“记录善行”和“兑换消费”分开。';
+      text = '我认为，这件事弊大于利；它容易让原本的目的走偏。';
     } else if (stance === '辩证') {
-      text = '我认为，善行可以被记录和鼓励，但不宜让积分直接兑换消费；学校应守住激励与交易的边界。';
+      text = '我认为，这件事不能简单支持或反对；关键在于边界和规则是否清楚。';
     } else {
-      text = '我认为，善行银行的关键不在“银行”这个名字，而在积分能不能被评定、能不能消费；这需要一条更清楚的边界。';
+      text = '我认为，这件事的关键不在表面做法，而在它是否守住了本来的目的。';
     }
     return { text: text, source: 'generated', stance: stance };
   }
@@ -208,15 +210,9 @@
       score -= 30;
       issues.push({ level: 'critical', text: '还没有中心论点。先在右侧写出你真正想说的判断，再谈论证。' });
     } else {
-      const materialWords = ['善行', '道德', '积分', '银行', '消费', '评定', '学生', '学校'];
-      const hits = materialWords.filter(function (w) { return claim.text.indexOf(w) !== -1; });
       if (cnLen(claim.text) < 12) {
         score -= 10;
         issues.push({ level: 'warn', text: '中心论点偏短，读者看不出你具体赞成或反对什么。' });
-      }
-      if (!hits.length) {
-        score -= 8;
-        issues.push({ level: 'warn', text: '中心论点没有出现“善行 / 积分 / 消费”等材料关键词，容易写成通用道德议论。' });
       }
       if (!/(我认为|我觉得|应该|不该|值得|反对|支持|不能|必须|莫|勿|是好事|不是好事)/.test(claim.text)) {
         score -= 6;

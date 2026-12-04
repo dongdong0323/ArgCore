@@ -117,8 +117,8 @@
   function initWorkshop(mode) {
     const info = modeInfo(mode);
     const first = info.id === 'thesis-first'
-      ? '先写下你的中心论点：支持、反对、辩证都可以。用一句“我认为……”说说看。'
-      : '先把脑子里零碎的想法一句一句倒出来，不用完整，也不用急着下结论。我会先把它们归归类。';
+      ? '先写一句判断，再补理由。用一句“我认为……”说说看。'
+      : '先把零碎想法一句一句说出来，不用完整，也不用急着下结论。';
     S.workshop = {
       mode: info.id,
       messages: [{ id: wsId('m'), role: 'ai', text: first }],
@@ -210,8 +210,8 @@
       '<header class="masthead">' +
       '<div class="masthead-inner">' +
       '<a class="brand" href="#/" aria-label="回到构思台">' +
-      '<span class="brand-seal">评</span>' +
-      '<span class="brand-text"><span class="brand-kicker">评论员养成计划</span><span class="brand-sub">IDEA WORKSHOP</span></span>' +
+      '<span class="brand-seal">论</span>' +
+      '<span class="brand-text"><span class="brand-kicker">议论文构思台</span><span class="brand-sub">ARGUMENT WORKSHOP</span></span>' +
       '</a>' +
       '<div class="hud">' +
       '<div class="hud-item"><b>' + c.claim + '</b><span>论点</span></div>' +
@@ -227,7 +227,7 @@
   function footerHTML() {
     const onAdmin = ui.view === 'admin';
     return (
-      '<footer class="site-foot"><span>评论员养成计划 · 构思台</span><span class="foot-right">' +
+      '<footer class="site-foot"><span>议论文构思台</span><span class="foot-right">' +
       '<span>本地规则演示</span>' +
       '<button type="button" class="text-btn" data-action="' + (onAdmin ? 'home' : 'admin') + '">' + (onAdmin ? '返回构思台' : '管理员模式') + '</button>' +
       (onAdmin ? '' : '<button type="button" class="text-btn" data-action="reset">清空构思</button>') +
@@ -270,8 +270,9 @@
   function render() {
     const prevRects = captureCardRects();
     const content = ui.view === 'admin' ? adminHTML() : workshopHTML();
+    const landing = ui.view === 'workshop' && !(S.workshop && S.workshop.mode);
     app.innerHTML = headerHTML() +
-      '<main class="main main--full">' + content + '</main>' +
+      '<main class="main main--full' + (landing ? ' main--landing' : '') + '">' + content + '</main>' +
       footerHTML() +
       (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '');
     if (ui.chatDraft) {
@@ -367,16 +368,6 @@
     svg.innerHTML = paths.join('');
   }
 
-  /* ---------------- 题目 ---------------- */
-  function promptHTML() {
-    return (
-      '<section class="prompt-card" id="prompt">' +
-      '<div class="prompt-head"><span>作文题目</span><small>材料就是材料，重点由你自己找</small></div>' +
-      '<p class="prompt-text">' + COURSE.materialHtml + '</p>' +
-      '</section>'
-    );
-  }
-
   /* ---------------- 构思台 ---------------- */
   function workshopHTML() {
     const ws = ensureWorkshop();
@@ -384,14 +375,11 @@
       return (
         '<header class="level-head level-head--simple"><h2 class="level-tag">构思台</h2></header>' +
         '<p class="workshop-deck">' + COURSE.deck + '</p>' +
-        promptHTML() +
         modeSelectHTML()
       );
     }
     return (
       '<div class="workshop-titlebar"><h2>构思台</h2><span>' + COURSE.deck + '</span></div>' +
-      promptHTML() +
-      stepbarHTML(ws) +
       '<div class="workshop-bar">' +
       '<div><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
       '<div class="workshop-bar-right">' +
@@ -411,7 +399,6 @@
       '</div>' +
       '<div class="workshop-grid">' + boardHTML(ws) + chatHTML(ws) + '</div>' +
       selectionBarHTML(ws) +
-      '<p class="workshop-footnote">点卡片选中，页面底部出现操作条；拖左侧把手移动；双击卡片直接改。所有内容自动保存在本机。</p>' +
       (ui.helpOpen ? helpModalHTML() : '')
     );
   }
@@ -470,7 +457,7 @@
   function modeSelectHTML() {
     return (
       '<section class="mode-select">' +
-      '<div class="mode-lede"><span>两种开始方式</span><p>没有标准顺序。你习惯先想清楚，还是先说出来再整理？</p></div>' +
+      '<div class="mode-lede"><span>选一种开始方式</span></div>' +
       '<div class="mode-grid">' +
       COURSE.modes.map(function (m) {
         return (
@@ -484,45 +471,7 @@
         );
       }).join('') +
       '</div>' +
-      '<div class="landing-features">' +
-      '<div><span class="feat-num">01</span><b>左图右聊</b><span>边说边把想法摆成一张图</span></div>' +
-      '<div><span class="feat-num">02</span><b>拖拽归类</b><span>论点、论证、论据各就各位</span></div>' +
-      '<div><span class="feat-num">03</span><b>一键导出</b><span>带走一份能继续写的提纲</span></div>' +
-      '</div>' +
-      '<p class="mode-note">助手会自动把每句话标成“论点 / 论证 / 论据 / 质疑”，但最后怎么摆，由你决定。</p>' +
       '</section>'
-    );
-  }
-
-  function stepbarHTML(ws) {
-    const c = wsCount(ws);
-    const linked = wsEvidence(ws).some(function (e) {
-      return wsReasons(ws).some(function (r) { return r.id === e.parentId; });
-    });
-    const raw = [
-      ws.messages.some(function (m) { return m.role === 'user'; }),
-      !!wsClaim(ws),
-      c.reason >= 2 && linked,
-      !!ws.lastCheckAt
-    ];
-    let ok = true;
-    const done = raw.map(function (v) {
-      ok = ok && v;
-      return ok;
-    });
-    const current = done.indexOf(false);
-    return (
-      '<div class="stepbar" aria-label="构思进度">' +
-      COURSE.stages.map(function (s, i) {
-        return (
-          '<div class="step-item' + (done[i] ? ' is-done' : '') + (i === current ? ' is-current' : '') + '">' +
-          '<span class="step-dot">' + (done[i] ? '✓' : i + 1) + '</span>' +
-          '<span class="step-body"><b>' + s.name + '</b><small>' + s.hint + '</small></span>' +
-          (i < COURSE.stages.length - 1 ? '<span class="step-line"></span>' : '') +
-          '</div>'
-        );
-      }).join('') +
-      '</div>'
     );
   }
 
@@ -552,7 +501,7 @@
 
     return (
       '<section class="board-panel">' +
-      '<div class="board-head"><div><b>思路图</b><small>点卡片选中 · 拖左侧把手移动 · 双击直接改</small></div><span class="board-tip">' + (claim ? '论点已就位' : '先找一句中心论点') + '</span></div>' +
+      '<div class="board-head"><div><b>思路图</b></div><span class="board-tip">' + (claim ? '论点已就位' : '先找一句中心论点') + '</span></div>' +
       '<div class="mindmap-scroll">' +
       '<div class="mindmap-canvas">' +
       '<svg class="board-links" aria-hidden="true"></svg>' +
@@ -610,7 +559,7 @@
       : ['我觉得……', '问题在于……', '比如说……', '但是……'];
     return (
       '<aside class="chat-panel">' +
-      '<div class="chat-head"><div><b>AI 构思助手</b><small>本地演示</small></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
+      '<div class="chat-head"><div><b>构思助手</b><small>本地演示</small></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
       '<div class="chat-messages" id="chat-messages">' + ws.messages.map(chatMessageHTML).join('') + '</div>' +
       candidateHTML() +
       '<div class="chat-quick">' + chips.map(function (c) {
@@ -888,7 +837,7 @@
       toast('先有一个中心论点，再导出提纲。');
       return;
     }
-    ui.exportText = '《' + COURSE.title + '》构思提纲\n\n' + window.Workshop.exportOutline(ws);
+    ui.exportText = '议论文构思提纲\n\n' + window.Workshop.exportOutline(ws);
     ui.showExport = true;
     render();
     const area = document.getElementById('export-text');
@@ -916,16 +865,16 @@
   function adminHTML() {
     const ws = ensureWorkshop();
     const c = ws.mode ? wsCount(ws) : { claim: 0, reason: 0, evidence: 0 };
-    const flow = ['选模式', '说想法', '自动归类', '收论点', '搭论证', '检查 / 找茬', '导出提纲'];
+    const total = ws.mode ? (c.claim + c.reason + c.evidence + c.counter + c.other) : 0;
+    const flow = ['选方式', '说想法', '自动归类', '收论点', '搭论证', '检查 / 导出'];
     return (
       '<div class="admin-head"><div class="admin-kicker">管理员模式 · 只读总览</div><h2 class="level-tag">构思台框架</h2>' +
-      '<p class="admin-lede">这里不是闯关，也不要求一页页写。整个产品只围绕一件事：让学生把零散想法变成一条可检查、可导出的论证链。</p></div>' +
+      '<p class="admin-lede">一个不绑定题目的议论文构思台：把零散想法收成中心论点、论证和论据，再检查、导出。</p></div>' +
       '<div class="admin-stats">' +
       '<div><b>2</b><span>起步方式</span></div>' +
       '<div><b>5</b><span>卡片类型</span></div>' +
-      '<div><b>4</b><span>构思阶段</span></div>' +
-      '<div><b>1</b><span>作文题目</span></div>' +
-      '<div><b>' + (ws.mode ? (c.claim + c.reason + c.evidence + c.counter + c.other) : '0') + '</b><span>当前卡片</span></div>' +
+      '<div><b>1</b><span>张思路图</span></div>' +
+      '<div><b>' + total + '</b><span>当前卡片</span></div>' +
       '</div>' +
       '<div class="admin-flow">' + flow.map(function (f, i) {
         return '<span class="admin-flow-item">' + f + '</span>' + (i < flow.length - 1 ? '<span class="admin-flow-arrow">→</span>' : '');
@@ -933,13 +882,13 @@
       '<div class="admin-grid">' +
       '<section class="admin-card"><h3>两种起步方式</h3>' +
       COURSE.modes.map(function (m) { return '<p><b>' + m.tag + ' · ' + m.name + '</b><br>' + m.desc + '</p>'; }).join('') +
-      '<p class="admin-muted">两条路最后都落到同一张图：中心论点 → 论证链 → 论据。</p></section>' +
-      '<section class="admin-card"><h3>四个阶段</h3><ul>' +
-      COURSE.stages.map(function (s, i) { return '<li><b>' + (i + 1) + '. ' + s.name + '</b>：' + s.hint + '</li>'; }).join('') +
-      '</ul></section>' +
+      '<p class="admin-muted">两条路最后都落到同一张图：中心论点 → 论证 → 论据。</p></section>' +
+      '<section class="admin-card"><h3>不绑定题目</h3>' +
+      '<p>没有预设材料。任何议论文题目都可以用同一套结构：先写判断，再补理由和证据。</p>' +
+      '<p class="admin-muted">没有关卡，没有固定页数，只有一张可以改的图。</p></section>' +
       '<section class="admin-card"><h3>自动归类规则</h3><ul>' +
       COURSE.classification.map(function (x) { return '<li><b>' + x.label + '</b>：' + x.rule + '</li>'; }).join('') +
-      '</ul><p class="admin-muted">这是本地规则，遇到反讽、双重否定或长句可能误判；学生可以用下拉框手动改。</p></section>' +
+      '</ul><p class="admin-muted">这是本地规则，遇到反讽、双重否定或长句可能误判；学生可以用操作条手动改。</p></section>' +
       '<section class="admin-card"><h3>结构检查看什么</h3><ul>' +
       COURSE.checks.map(function (x) { return '<li>' + x + '</li>'; }).join('') +
       '</ul></section>' +
