@@ -113,11 +113,11 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 - [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
 - [Apple HIG, Motion](https://developer.apple.com/design/human-interface-guidelines/motion)
 
-### 2.7 日间 / 夜间玻璃主题与书宋字体
+### 2.7 日间 / 夜间玻璃主题与 Apple 字体
 
 - **双主题**：同一套结构变量控制颜色、玻璃、阴影；初始跟随系统 `prefers-color-scheme`，右上角可切换，选择写入 `localStorage`。
 - **玻璃质感**：面板使用半透明背景 + `backdrop-filter: blur()` + 内侧 1px 高光；卡片半透明，背景色块能透出来，形成层次而不是实心色块。
-- **书籍字体**：正文使用系统内置的 Songti SC / STSong / Noto Serif CJK SC / SimSun，不下载网络字体；按钮、标签、结构控件继续用系统无衬线，避免全书宋造成的界面笨重。
+- **Apple 字体**：全站使用系统 SF Pro Display / SF Pro Text / PingFang SC 字体栈；不下载网络字体。玻璃、模糊、圆角和层级保持原样。
 - **阅读字号**：正文 13–14px，聊天 13px，节点 13px，标签 9–11px；比上一版整体提高，但仍保持紧凑。行距 1.7–1.9。
 - **主题切换不重渲染**：只切换 `data-theme` 并替换按钮内容，聊天滚动位置、选中卡片和输入草稿都保留。
 
@@ -183,7 +183,7 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 提纲先在屏幕里排成 A4 纸张，再调用浏览器打印：
 
 - 作文材料、标题、中心论点、分论点链、论据概括 + 详述 + 来源、结构体检；
-- 打印样式使用书宋、A4 页边距和分页控制；
+- 打印样式使用系统无衬线、A4 页边距和分页控制；
 - 在打印对话框选择“存储为 PDF”即可；
 - 同时保留复制文字和下载 `.md`。
 
@@ -227,7 +227,7 @@ Toulmin 论证模型把论证拆成 claim（主张）、grounds（依据）、wa
 | 卡片小、点不准 | WCAG 2.5.8 | 把手 44px 高，手机按钮 36px |
 | 图看起来像卡片堆 | Purchase 图审美 | 横向树 + 编号 + SVG 曲线 |
 | 改字要切换编辑模式 | 直接操作 | 双击就地编辑，失焦保存，Esc 取消 |
-| 长文阅读累 | 书籍字体、阅读字号 | 内置书宋 + 正文 13–14px + 1.7–1.9 行距 |
+| 长文阅读累 | 系统字体、阅读字号 | SF Pro / PingFang + 正文 13–15px + 1.7–1.9 行距 |
 | 只有一种明暗 | 双主题、系统偏好 | 日间 / 夜间玻璃主题，右上角切换并记住 |
 | 绑定一个作文题 | 通用性 | 首页先输入本次材料；标题后拟；无固定材料、无步骤条 |
 | 长句直接塞进卡片 | 信息层级 | 卡片只放抽取式概括，原话留在聊天 |

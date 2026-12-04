@@ -2766,104 +2766,33 @@ html[data-theme="light"] .title-suggestions button { border-color: rgba(20, 40, 
   .workshop-title-btn { order: 4; flex-basis: 100%; max-width: none; width: 100%; margin-top: 3px; }
 }
 
+
 /* =========================================================
-   学术排版：纸张、墨色、克制
+   Apple 字体：SF Pro / PingFang，保留原有玻璃质感
    ========================================================= */
 :root {
-  --red: #315a7d;
-  --red-deep: #244561;
-  --red-pale: rgba(49, 90, 125, 0.10);
-  --gold: #9b7434;
-  --gold-pale: rgba(155, 116, 52, 0.10);
-  --panel-bg: rgba(18, 21, 25, 0.91);
-  --panel-border: rgba(255, 255, 255, 0.10);
-  --glass-panel: rgba(18, 21, 25, 0.82);
-  --glass-strong: rgba(22, 26, 31, 0.94);
-  --header-bg: rgba(20, 23, 27, 0.82);
+  --book: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --serif: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
 }
-html[data-theme="light"] {
-  --red: #274d6d;
-  --red-deep: #1d3b55;
-  --red-pale: rgba(39, 77, 109, 0.08);
-  --gold: #8d6a31;
-  --gold-pale: rgba(141, 106, 49, 0.09);
-  --panel-bg: rgba(255, 253, 247, 0.84);
-  --panel-border: rgba(59, 53, 42, 0.12);
-  --glass-panel: rgba(255, 253, 247, 0.82);
-  --glass-strong: rgba(255, 253, 247, 0.94);
-  --header-bg: rgba(252, 249, 242, 0.82);
+body, button, input, textarea, select { font-family: var(--sans); }
+.level-tag, .admin-head .level-tag, .workshop-titlebar h2, .mode-card h3,
+.prompt-text, .workshop-deck, .node-text, .chat-bubble p, .chat-input textarea,
+.help-list li, .help-modal b, .admin-lede, .admin-card p, .admin-card li,
+.report-issues li, .candidate-text, .export-text, .mode-note,
+.landing-features b, .landing-features span:last-child,
+.topic-label span, .topic-input, .node-edit, .selection-text,
+.title-field input, .title-suggestions button, .outline-sheet,
+.workshop-topic, .workshop-title-btn, .admin-topic, .outline-material {
+  font-family: var(--sans);
 }
-html[data-theme="dark"] body {
-  background-color: #15181c;
-  background-image:
-    radial-gradient(820px 500px at 50% -12%, rgba(48, 72, 88, 0.34), transparent 64%),
-    radial-gradient(620px 440px at 90% 18%, rgba(92, 68, 38, 0.10), transparent 62%);
-}
-html[data-theme="light"] body {
-  background-color: #f2efe7;
-  background-image:
-    radial-gradient(820px 500px at 50% -12%, rgba(172, 154, 118, 0.22), transparent 64%),
-    radial-gradient(620px 440px at 92% 18%, rgba(183, 145, 98, 0.10), transparent 62%);
-}
-html[data-theme="dark"] #app { background-color: rgba(18, 21, 25, 0.82); background-image: none; border-color: rgba(255, 255, 255, 0.08); }
-html[data-theme="light"] #app { background-color: rgba(255, 253, 247, 0.76); background-image: none; border-color: rgba(59, 53, 42, 0.10); }
-html[data-theme="dark"] .masthead { background: rgba(20, 23, 27, 0.86); }
-html[data-theme="light"] .masthead { background: rgba(252, 249, 242, 0.88); }
-html[data-theme="light"] .prompt-card { background: rgba(255, 253, 247, 0.76); border-color: rgba(59, 53, 42, 0.12); }
-html[data-theme="dark"] .prompt-card { background: rgba(24, 27, 31, 0.78); }
-html[data-theme="light"] .board-panel, html[data-theme="light"] .chat-panel { background: var(--panel-bg); border-color: var(--panel-border); }
-html[data-theme="dark"] .board-panel, html[data-theme="dark"] .chat-panel { background: var(--panel-bg); border-color: var(--panel-border); }
-html[data-theme="light"] .node-card { background: rgba(255, 253, 247, 0.92); border-color: rgba(59, 53, 42, 0.14); }
-html[data-theme="dark"] .node-card { background: rgba(24, 27, 31, 0.96); border-color: rgba(255, 255, 255, 0.11); }
-html[data-theme="light"] .node-card.type-claim { background: linear-gradient(145deg, rgba(39, 77, 109, 0.10), rgba(255, 253, 247, 0.96)); border-color: rgba(39, 77, 109, 0.42); }
-html[data-theme="dark"] .node-card.type-claim { background: linear-gradient(145deg, rgba(62, 96, 122, 0.28), rgba(24, 27, 31, 0.97)); border-color: rgba(101, 145, 177, 0.55); }
-html[data-theme="light"] .node-card.type-evidence { background: rgba(252, 248, 238, 0.96); border-color: rgba(141, 106, 49, 0.30); }
-html[data-theme="dark"] .node-card.type-evidence { background: rgba(28, 25, 20, 0.96); border-color: rgba(172, 132, 70, 0.34); }
-html[data-theme="light"] .node-card.is-selected { background: linear-gradient(145deg, rgba(39, 77, 109, 0.12), rgba(255, 253, 247, 0.98)); border-color: #274d6d; }
-html[data-theme="dark"] .node-card.is-selected { background: rgba(31, 42, 53, 0.98); border-color: #78a3c4; }
-html[data-theme="light"] .btn-primary { background: #274d6d; border-color: #274d6d; color: #fffdf7; box-shadow: 0 10px 24px -16px rgba(39, 77, 109, 0.6); }
-html[data-theme="light"] .btn-primary:hover { background: #356487; border-color: #356487; }
-.evidence-fab, html[data-theme="light"] .evidence-fab { background: linear-gradient(180deg, #3a607f 0%, #213f59 100%); color: #fffdf7; border-color: rgba(255, 253, 247, 0.25); box-shadow: 0 16px 36px -16px rgba(26, 51, 71, 0.65); }
-.evidence-fab:hover, html[data-theme="light"] .evidence-fab:hover { background: linear-gradient(180deg, #4b7595 0%, #2b4f6c 100%); color: #fffdf7; }
-.selection-type, .board-tip, .chat-mode { color: #315a7d; }
-html[data-theme="dark"] .selection-type, html[data-theme="dark"] .board-tip, html[data-theme="dark"] .chat-mode { color: #8fb3cb; }
-.link-claim { stroke: rgba(49, 90, 125, 0.55); }
-.link-evidence { stroke: rgba(155, 116, 52, 0.48); }
-.argument-flow { color: #6f7d88; }
-
-/* 字号与字形：向论文 / 书刊靠拢 */
 .level-tag, .admin-head .level-tag, .workshop-titlebar h2, .mode-card h3 {
-  letter-spacing: -0.025em;
   font-weight: 600;
+  letter-spacing: -0.035em;
 }
-.prompt-text { font-size: 15px; line-height: 1.95; letter-spacing: 0.01em; }
-.workshop-deck { font-size: 13.5px; line-height: 1.85; }
-.mode-card h3 { font-size: 22px; }
-.mode-card p { font-size: 13.5px; line-height: 1.85; }
-.node-text { font-size: 13.5px; line-height: 1.78; }
-.node-card.type-claim .node-text { font-size: 15px; line-height: 1.75; }
-.node-card.type-evidence .node-text { font-size: 13px; line-height: 1.7; }
-.chat-bubble p { font-size: 13.5px; line-height: 1.85; }
-.chat-input textarea { font-size: 13.5px; line-height: 1.75; }
-.help-list li, .admin-lede { font-size: 13.5px; line-height: 1.9; }
-.admin-card p, .admin-card li { font-size: 12.5px; line-height: 1.85; }
-.report-issues li, .outline-detail { font-size: 12px; line-height: 1.75; }
-.node-type, .node-parent, .node-suggested { font-size: 9.5px; letter-spacing: 0.06em; }
-.board-head b { font-size: 14px; letter-spacing: 0.04em; }
-.board-head small, .board-tip { font-size: 10px; }
-.pool-head span { font-size: 11.5px; }
-.pool-head small, .pool-empty { font-size: 10px; }
-.step-body b { font-size: 11.5px; }
-.selection-text { font-size: 12.5px; }
-.bar-field { font-size: 10.5px; }
-.bar-btn { font-size: 11.5px; }
-.chat-foot { font-size: 10px; }
-.workshop-count { font-size: 10px; }
-.workshop-footnote { font-size: 10.5px; }
-
-/* 收敛圆角与光晕 */
-.prompt-card, .stepbar, .board-panel, .chat-panel, .mode-card, .selection-bar,
-.evidence-drawer, .report-dock, .help-modal, .export-modal, .topic-card { border-radius: 10px; }
-.node-card { border-radius: 6px; }
-.bar-btn, .bar-field select, .title-field input, .title-suggestions button { border-radius: 4px; }
-.mode-num { border-radius: 4px; }
+.prompt-text, .node-text, .chat-bubble p, .chat-input textarea,
+.help-list li, .admin-lede, .admin-card p, .admin-card li,
+.report-issues li, .candidate-text, .export-text, .topic-input,
+.node-edit, .title-field input {
+  font-feature-settings: "ss01" 1, "cv11" 1;
+}

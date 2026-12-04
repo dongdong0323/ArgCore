@@ -55,6 +55,11 @@ python3 -m http.server 4173 --directory dist
 pnpm run dev
 ```
 
+## 视觉
+
+- 日间 / 夜间双主题，保留半透明玻璃、模糊、圆角和层次。
+- 字体使用 Apple 的 SF Pro / PingFang SC 系统字体栈，不加载网络字体。
+
 ## 材料与标题
 
 首页输入的是**作文材料**，不是标题。标题可以后面点工作区顶部的「标题 待拟」：
