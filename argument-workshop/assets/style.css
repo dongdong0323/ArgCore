@@ -3117,3 +3117,88 @@ html[data-theme="light"] .rubric-band input { background: #fff; border-color: rg
 @media (max-width: 760px) {
   .rubric-actions { flex-wrap: wrap; }
 }
+
+/* ===== 反馈提交 / 数据查看页（增量模块） ===== */
+.fb-page {
+  width: min(880px, calc(100% - 32px));
+  margin: 18px auto;
+  display: grid;
+  gap: 16px;
+}
+.fb-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap;
+}
+.fb-kicker {
+  display: block; font-family: var(--sans); font-size: 9px;
+  letter-spacing: 0.18em; color: var(--gold); margin-bottom: 4px;
+}
+.fb-title { font-family: var(--serif); font-size: clamp(28px, 4vw, 40px); font-weight: 700; }
+.fb-back {
+  color: var(--red); font-size: 12px; letter-spacing: 0.04em;
+  border-bottom: 1px dotted currentColor; text-decoration: none;
+}
+.fb-back:hover { color: var(--red-deep); }
+.fb-lead { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
+
+.fb-card {
+  border: 1px solid var(--line-soft); border-radius: 12px;
+  background: var(--card); padding: 18px 20px; display: grid; gap: 14px;
+}
+.fb-field { display: grid; gap: 6px; }
+.fb-field span { font-family: var(--sans); font-size: 10px; letter-spacing: 0.06em; color: var(--ink-faint); }
+.fb-field input,
+.fb-field textarea {
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px;
+  background: rgba(255, 255, 255, 0.04); color: var(--ink);
+  font-family: var(--book, var(--serif)); font-size: 13.5px; line-height: 1.75; resize: vertical;
+}
+.fb-field input:focus,
+.fb-field textarea:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 2px var(--red-pale); }
+
+.fb-summary { display: flex; gap: 22px; flex-wrap: wrap; }
+.fb-summary-item { display: grid; gap: 2px; }
+.fb-summary-item b { font-family: var(--serif); font-size: 16px; }
+.fb-summary-item span { font-size: 10px; color: var(--ink-faint); letter-spacing: 0.06em; }
+
+.fb-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.fb-actions--spread { justify-content: space-between; }
+.fb-warn { margin: 0; color: var(--ink-faint); font-size: 11px; line-height: 1.7; }
+
+.fb-empty { margin: 0; color: var(--ink-faint); font-size: 12.5px; }
+.fb-stats { display: flex; gap: 10px; }
+.fb-stat { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 1px solid var(--line-soft); border-radius: 999px; }
+.fb-stat b { font-family: var(--serif); font-size: 18px; }
+.fb-stat span { font-size: 10px; color: var(--ink-faint); }
+
+.fb-list { display: grid; gap: 12px; }
+.fb-record {
+  border: 1px solid var(--line-soft); border-left: 3px solid var(--gold);
+  border-radius: 10px; padding: 13px 15px; background: var(--paper-deep);
+  display: grid; gap: 8px;
+}
+.fb-record-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fb-record-head b { font-size: 13.5px; }
+.fb-record-time { margin-left: 8px; font-size: 10px; color: var(--ink-faint); }
+.fb-record-note { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--ink-soft); }
+.fb-record-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--ink-faint); }
+.fb-record-outline summary { cursor: pointer; font-size: 11px; color: var(--red); letter-spacing: 0.04em; }
+.fb-record-outline pre {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: 8px;
+  background: rgba(120, 95, 45, 0.06); font-family: var(--book, var(--serif));
+  font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow: auto;
+}
+.fb-mini {
+  background: none; border: 0; color: var(--red); font-size: 11px;
+  border-bottom: 1px dotted currentColor; padding: 2px 0;
+}
+.fb-mini:hover { color: var(--red-deep); }
+
+html[data-theme="light"] .fb-field input,
+html[data-theme="light"] .fb-field textarea { background: #fff; border-color: rgba(20, 40, 70, 0.12); }
+
+@media (max-width: 760px) {
+  .fb-page { width: min(100% - 20px, 880px); margin: 12px auto; }
+  .fb-card { padding: 14px; }
+  .fb-actions--spread { flex-direction: column; align-items: stretch; }
+}
