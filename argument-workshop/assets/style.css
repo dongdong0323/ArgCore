@@ -832,8 +832,9 @@ ul, ol { margin: 0; padding: 0; }
 /* 工作区 */
 .workshop-bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 8px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 .workshop-bar > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.workshop-bar b { font-family: var(--serif); font-size: 13px; letter-spacing: 0.04em; }
-.mode-badge { background: var(--ink); color: var(--paper); font-size: 9px; letter-spacing: 0.08em; padding: 3px 7px; }
+.workshop-mode { gap: 9px; }
+.workshop-bar b { font-family: var(--serif); font-size: 15px; letter-spacing: 0.04em; }
+.mode-badge { background: var(--ink); color: var(--paper); font-size: 11px; letter-spacing: 0.08em; padding: 5px 10px; border-radius: 5px; }
 .workshop-count { font-size: 9px; color: var(--ink-faint); letter-spacing: 0.04em; }
 .workshop-bar .text-btn { font-size: 10px; color: var(--ink-faint); }
 
@@ -1338,6 +1339,33 @@ body.is-dragging * { cursor: grabbing !important; }
 .tool-btn:disabled { opacity: 0.28; cursor: not-allowed; }
 .workshop-bar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
+/* 帮助问号与返回：放大、显眼，避免藏在小字里 */
+.tool-btn--help {
+  width: 31px;
+  height: 31px;
+  font-size: 16px;
+  font-weight: 600;
+  border-color: var(--line);
+  background: rgba(30, 36, 48, 0.05);
+}
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 31px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.back-btn .back-arrow { font-size: 13px; line-height: 1; }
+.back-btn:hover { border-color: var(--red); color: var(--red); }
+
 /* 行内编辑 */
 .node-card.is-editing { cursor: text; }
 .node-edit {
@@ -1489,10 +1517,11 @@ body { letter-spacing: 0.005em; }
 
 /* 工作区栏 */
 .workshop-bar { margin-top: 4px; padding-bottom: 7px; border-bottom-color: var(--line-soft); }
-.workshop-bar b { font-size: 11.5px; }
+.workshop-bar b { font-size: 14px; }
 .workshop-count { font-size: 8px; }
 .tool-btn { width: 25px; height: 25px; font-size: 12px; border-color: transparent; color: var(--ink-faint); }
 .tool-btn:hover:not(:disabled) { background: rgba(30, 36, 48, 0.05); border-color: transparent; }
+.tool-btn--help { width: 31px; height: 31px; font-size: 16px; }
 .workshop-bar .text-btn { font-size: 9px; }
 
 /* 面板与卡片：白、薄、圆 */
@@ -1684,6 +1713,9 @@ body {
 .tool-btn { color: var(--ink-faint); }
 .tool-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); color: #fff; }
 .workshop-bar .text-btn { color: #8dc0ff; }
+.tool-btn--help { border-color: rgba(91, 157, 255, 0.22); background: rgba(91, 157, 255, 0.12); color: #8dc0ff; }
+.back-btn { border-color: rgba(255, 255, 255, 0.12); color: #c6d2e0; }
+.back-btn:hover { border-color: #8dc0ff; color: #8dc0ff; }
 
 /* 按钮 */
 .btn { border-radius: 10px; font-family: var(--sans); font-weight: 550; }
@@ -2011,6 +2043,9 @@ html[data-theme="light"] .mode-badge { background: rgba(47, 111, 237, 0.09); bor
 html[data-theme="light"] .tool-btn { color: #7e8896; }
 html[data-theme="light"] .tool-btn:hover:not(:disabled) { background: rgba(20, 40, 70, 0.06); color: #16202e; }
 html[data-theme="light"] .workshop-bar .text-btn { color: #2f6fed; }
+html[data-theme="light"] .tool-btn--help { border-color: rgba(47, 111, 237, 0.20); background: rgba(47, 111, 237, 0.09); color: #2f6fed; }
+html[data-theme="light"] .back-btn { border-color: rgba(28, 48, 78, 0.14); color: #4e5a6b; }
+html[data-theme="light"] .back-btn:hover { border-color: #2f6fed; color: #2f6fed; }
 html[data-theme="light"] .btn-primary { background: #2f6fed; border-color: #2f6fed; color: #fff; box-shadow: 0 12px 30px -14px rgba(47, 111, 237, 0.75); }
 html[data-theme="light"] .btn-primary:hover { background: #4b84f5; border-color: #4b84f5; }
 html[data-theme="light"] .btn-ghost { background: rgba(255, 255, 255, 0.52); border-color: rgba(28, 48, 78, 0.14); color: #2b3748; }

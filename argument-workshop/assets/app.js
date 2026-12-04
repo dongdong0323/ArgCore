@@ -808,15 +808,15 @@
     }
     return (
       '<div class="workshop-bar">' +
-      '<div><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
+      '<div class="workshop-mode"><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
       '<div class="workshop-bar-right">' +
       '<span class="workshop-count">论点 ' + wsCount(ws).claim + ' · 分论点 ' + wsCount(ws).reason + ' · 论据 ' + wsCount(ws).evidence + '</span>' +
       '<div class="history-tools" aria-label="历史操作">' +
       '<button type="button" class="tool-btn" data-action="undo" title="撤销（⌘Z）" aria-label="撤销"' + (history.length ? '' : ' disabled') + '>↶</button>' +
       '<button type="button" class="tool-btn" data-action="redo" title="重做（⇧⌘Z）" aria-label="重做"' + (future.length ? '' : ' disabled') + '>↷</button>' +
       '</div>' +
-      '<button type="button" class="tool-btn" data-action="help" title="操作说明" aria-label="操作说明">?</button>' +
-      '<button type="button" class="text-btn" data-action="workshop-reset">重选方式</button>' +
+      '<button type="button" class="tool-btn tool-btn--help" data-action="help" title="操作说明" aria-label="操作说明">?</button>' +
+      '<button type="button" class="back-btn" data-action="workshop-reset" title="回到选择开始方式那一步（会清空当前思路）" aria-label="返回选择方式"><span class="back-arrow">←</span><span>返回</span></button>' +
       '</div>' +
       '</div>' +
       '<div class="workshop-titleline"><button type="button" class="workshop-title-center" data-action="open-title" title="拟标题 / 改标题"><span>标题</span><b>' + esc(ws.title || '点击拟标题') + '</b></button></div>' +
@@ -1963,7 +1963,7 @@
     }
     if (action === 'workshop-mode') { initWorkshop(el.dataset.mode); return; }
     if (action === 'workshop-reset') {
-      if (!confirm('重选方式会清空当前聊天和思路图，确定吗？')) return;
+      if (!confirm('返回选择方式会清空当前聊天和思路图，确定吗？')) return;
       const material = (S.workshop && S.workshop.material) || '';
       const title = (S.workshop && S.workshop.title) || '';
       S.workshop = blankWorkshop(material, title);
