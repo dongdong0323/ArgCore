@@ -78,6 +78,12 @@ pnpm run dev
 - 或从本地生成的三到四个候选里选一个再改；
 - 导出提纲和 PDF 会分别保留“材料”和“标题”。
 
+## rdfz.ai 平台接入
+
+ArgCore 对应操作指引第 8 页。仓库已完成根目录 Vite + React 构建入口，详细平台步骤见 [`docs/rdfz-platform.md`](./docs/rdfz-platform.md)。
+
+仓库地址：`https://github.com/dongdong0323/ArgCore`
+
 ## 子项目
 
 - [`argument-workshop/`](./argument-workshop/) — 构思台源码：`workshop.js` 规则、现有控制器、样式、设计与截图。
