@@ -11,7 +11,11 @@
 
 作文题目固定为“善行银行”，全程展示，材料不加高亮、加粗或底色。
 
-![构思台首页](docs/screenshot-intro.png)
+支持 **日间 / 夜间** 两套玻璃主题，右上角切换，选择会记住。正文使用系统内置书宋字体（Songti SC / STSong），不加载外部字体。
+
+![夜间首页](docs/screenshot-intro.png)
+
+![日间首页](docs/screenshot-day-intro.png)
 
 ---
 
@@ -20,6 +24,7 @@
 - 直接双击 `index.html`，用 Chrome / Edge / Safari 打开。
 - 不需要安装依赖，不需要联网，不需要启动服务器。
 - 所有聊天、卡片、结构检查都保存在浏览器 `localStorage`。
+- 右上角按钮切换日间 / 夜间；主题选择也会保存在本机。
 - 管理员总览：点页面底部“管理员模式”，或打开 `index.html#/admin`。
 
 > 建议用 Chrome 或 Edge。Safari 的本地存储策略偶尔会清理数据，正式课堂使用建议放到学校服务器或静态托管上。
@@ -132,7 +137,9 @@
 
 学生可以带着这份提纲去写全文，而不是对着空白文档发呆。
 
-![构思台工作区](docs/screenshot-workshop.png)
+![夜间构思台](docs/screenshot-workshop.png)
+
+![日间构思台](docs/screenshot-day.png)
 
 ---
 
@@ -145,7 +152,9 @@
 - **图形审美**：减少边交叉和弯折，使用横向树：中心论点在左、论证居中、论据向右展开（Purchase, 1997）。
 - **可访问性**：拖拽之外提供单指针操作，目标尺寸至少 24×24，把手做到 44px（WCAG 2.5.7 / 2.5.8）。
 - **渐进披露**：卡片保持干净，操作按需出现，而不是每张卡片都堆一排按钮。
-- **Apple 式深色界面**：深色玻璃面板、低饱和边框、单一蓝色强调、系统无衬线字体；标题和正文都缩小一档。
+- **日间 / 夜间双主题**：两套玻璃面板，跟随系统初始偏好，右上角可手动切换并记住选择。
+- **书籍字体**：正文用系统内置书宋（Songti SC / STSong / Noto Serif CJK），控件用系统无衬线；不加载网络字体。
+- **阅读字号**：正文 13–14px、聊天 13px、节点 13px，标签保留 9–11px，靠行距和留白建立层次。
 - **动效连续**：操作条固定在底部，不挤动布局；卡片重排用 FLIP 过渡，拖拽用 GPU transform 跟随指针。
 
 完整的研究摘要、设计取舍和代码入口见 [`docs/design-notes.md`](./docs/design-notes.md)。
@@ -220,7 +229,9 @@ async function classify(text) {
 ├── docs/
 │   ├── design-notes.md
 │   ├── screenshot-intro.png
+│   ├── screenshot-day-intro.png
 │   ├── screenshot-workshop.png
+│   ├── screenshot-day.png
 │   ├── screenshot-drag.png
 │   └── screenshot-admin.png
 └── README.md

@@ -79,6 +79,8 @@ WCAG 2.2 的 2.5.7 要求：所有通过拖拽完成的功能，都能用**不�
 
 - [WCAG 2.5.7 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
 - [WCAG 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+- [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
+- [Apple HIG, Typography](https://developer.apple.com/design/human-interface-guidelines/typography)
 
 ### 2.5 渐进披露：卡片保持干净，操作按需出现
 
@@ -108,6 +110,19 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 - [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
 - [Apple HIG, Motion](https://developer.apple.com/design/human-interface-guidelines/motion)
 
+### 2.7 日间 / 夜间玻璃主题与书宋字体
+
+- **双主题**：同一套结构变量控制颜色、玻璃、阴影；初始跟随系统 `prefers-color-scheme`，右上角可切换，选择写入 `localStorage`。
+- **玻璃质感**：面板使用半透明背景 + `backdrop-filter: blur()` + 内侧 1px 高光；卡片半透明，背景色块能透出来，形成层次而不是实心色块。
+- **书籍字体**：正文使用系统内置的 Songti SC / STSong / Noto Serif CJK SC / SimSun，不下载网络字体；按钮、标签、结构控件继续用系统无衬线，避免全书宋造成的界面笨重。
+- **阅读字号**：正文 13–14px，聊天 13px，节点 13px，标签 9–11px；比上一版整体提高，但仍保持紧凑。行距 1.7–1.9。
+- **主题切换不重渲染**：只切换 `data-theme` 并替换按钮内容，聊天滚动位置、选中卡片和输入草稿都保留。
+
+参考：
+
+- [Apple HIG, Typography](https://developer.apple.com/design/human-interface-guidelines/typography)
+- [Apple HIG, Color](https://developer.apple.com/design/human-interface-guidelines/color)
+
 ## 3. 改造清单
 
 | 原问题 | 研究依据 | 现在的做法 |
@@ -119,11 +134,13 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 | 卡片小、点不准 | WCAG 2.5.8 | 把手 44px 高，手机按钮 36px |
 | 图看起来像卡片堆 | Purchase 图审美 | 横向树 + 编号 + SVG 曲线 |
 | 改字要切换编辑模式 | 直接操作 | 双击就地编辑，失焦保存，Esc 取消 |
+| 长文阅读累 | 书籍字体、阅读字号 | 内置书宋 + 正文 13–14px + 1.7–1.9 行距 |
+| 只有一种明暗 | 双主题、系统偏好 | 日间 / 夜间玻璃主题，右上角切换并记住 |
 
 ## 4. 代码入口
 
-- `assets/app.js`：`selectionBarHTML`、`startEdit/saveEdit`、`drawLinks`、`positionSelectionBar`、`animateCardPositions`、Pointer Events 拖拽、`pushHistory/undo/redo`。
-- `assets/style.css`：`.mindmap-*`、`.selection-bar`、`.drag-handle`、`.drag-ghost`、`.is-drop`、`.board-links`。
+- `assets/app.js`：`selectionBarHTML`、`startEdit/saveEdit`、`drawLinks`、`positionSelectionBar`、`animateCardPositions`、`themeButtonHTML/applyTheme`、Pointer Events 拖拽、`pushHistory/undo/redo`。
+- `assets/style.css`：`.mindmap-*`、`.selection-bar`、`.drag-handle`、`.drag-ghost`、`.is-drop`、`.board-links`、`[data-theme]`。
 - `assets/workshop.js`：卡片分类、结构检查、导出提纲，不涉及拖拽。
 
 ## 5. 还可以继续做
@@ -143,3 +160,5 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 - [NN/g, Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)
 - [WCAG 2.5.7 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
 - [WCAG 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+- [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
+- [Apple HIG, Typography](https://developer.apple.com/design/human-interface-guidelines/typography)
