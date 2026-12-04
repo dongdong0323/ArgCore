@@ -42,25 +42,22 @@ NN/g 的拖拽设计指南指出：拖拽必须让人看出“什么可以抓”
 
 参考：[NN/g, Drag–and–Drop: How to Design for Ease of Use](https://www.nngroup.com/articles/drag-drop/)。
 
-### 2.3 图形布局：减少交叉和弯折，保持稳定的树形结构
+### 2.3 图形布局：横向树，减少交叉和弯折
 
-Purchase 对图布局审美的研究发现，边的交叉和弯折会显著影响理解；后续研究也把“减少交叉”列为最重要的审美指标之一。对论证图来说，最稳定的读法是：
+Purchase 对图布局审美的研究发现，边的交叉和弯折会显著影响理解；后续研究也把“减少交叉”列为最重要的审美指标之一。对论证图来说，最稳定的读法是横向展开：
 
 ```
-中心论点
-  ├─ 论证 1
-  │    └─ 论据
-  └─ 论证 2
-       └─ 论据
+中心论点 ── 论证 1 ── 论据
+         └ 论证 2 ── 论据
 ```
 
 对应改造：
 
-- 不做自由画布，不做力导向乱飞；固定为**纵向树**：论点 → 论证 → 论据。
+- 不做自由画布，不做力导向乱飞；固定为**横向树**：论点在最左、论证居中、论据向右展开。
 - 论证编号（论证 1、论证 2）明确阅读顺序。
-- 用 SVG 画论点—论证、论证—论据的连线，线在卡片下方，不抢文字。
-- 论据嵌套在对应论证下面，减少“这条论据到底支撑谁”的歧义。
-- 每次布局变化后重绘连线，窗口尺寸变化时也会重绘。
+- 用 SVG 曲线画论点右边缘到论证左边缘、论证右边缘到论据左边缘的连线。
+- 论据紧贴对应论证的右侧，减少“这条论据到底支撑谁”的歧义。
+- 每次布局变化后重绘连线，窗口尺寸变化时也会重绘；手机端自动改为纵向树，避免左右滑动。
 
 参考：
 
@@ -74,7 +71,7 @@ WCAG 2.2 的 2.5.7 要求：所有通过拖拽完成的功能，都能用**不�
 对应改造：
 
 - 拖拽不是唯一路径：选中卡片后，操作条提供“类型 / 挂到”下拉框。
-- 操作条按钮在桌面约 31px 高，手机约 36px 高；拖拽把手高度 44px。
+- 操作条按钮在桌面约 30px 高，手机约 36px 高；拖拽把手高度 44px。
 - 卡片本身可 Tab 聚焦；`Enter` 选中、`E` 编辑、`Delete` 删除、方向键上下移动。
 - 手机端操作条变成底部面板，按钮排成网格，避免小目标。
 
@@ -96,6 +93,21 @@ WCAG 2.2 的 2.5.7 要求：所有通过拖拽完成的功能，都能用**不�
 
 参考：[NN/g, Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)。
 
+### 2.6 深色玻璃、缩小字号、固定底部工具条
+
+Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克制；深色界面里不要把每个容器都做成高对比色块，而应让内容成为主角。对应到构思台：
+
+- **深色玻璃**：近黑背景、低饱和 1px 边框、轻微模糊和一层柔和阴影；蓝色只用于主操作与当前状态。
+- **字号小一档**：标题从展示型大字号收回，正文、卡片、聊天压到 10–12px 区间，靠行距和留白建立层次。
+- **单一强调色**：主操作蓝、论据橙、质疑紫；不再同时使用朱红、烫金、墨绿。
+- **固定底部工具条**：选中卡片后，操作条固定在画布底边，不参与文档流，所以不会把卡片往下挤；手机端自动变成全宽底部面板。
+- **连续动效**：卡片重排用 FLIP（先记录旧位置，渲染后从旧位置动画到新位置）；拖拽浮层用 `translate3d` 跟随指针；聊天消息淡入。所有动效在 `prefers-reduced-motion` 下关闭。
+
+参考：
+
+- [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
+- [Apple HIG, Motion](https://developer.apple.com/design/human-interface-guidelines/motion)
+
 ## 3. 改造清单
 
 | 原问题 | 研究依据 | 现在的做法 |
@@ -105,13 +117,13 @@ WCAG 2.2 的 2.5.7 要求：所有通过拖拽完成的功能，都能用**不�
 | 触屏拖不动 | WCAG 2.5.7 | “类型 / 挂到”下拉框作为单指针替代 |
 | 误操作只能重来 | 直接操作的可逆性 | 撤销/重做，`⌘Z` / `⇧⌘Z` |
 | 卡片小、点不准 | WCAG 2.5.8 | 把手 44px 高，手机按钮 36px |
-| 图看起来像卡片堆 | Purchase 图审美 | 纵向树 + 编号 + SVG 连线 |
+| 图看起来像卡片堆 | Purchase 图审美 | 横向树 + 编号 + SVG 曲线 |
 | 改字要切换编辑模式 | 直接操作 | 双击就地编辑，失焦保存，Esc 取消 |
 
 ## 4. 代码入口
 
-- `assets/app.js`：`selectionBarHTML`、`startEdit/saveEdit`、`drawLinks`、Pointer Events 拖拽、`pushHistory/undo/redo`。
-- `assets/style.css`：`.selection-bar`、`.drag-handle`、`.drag-ghost`、`.is-drop`、`.board-links`。
+- `assets/app.js`：`selectionBarHTML`、`startEdit/saveEdit`、`drawLinks`、`positionSelectionBar`、`animateCardPositions`、Pointer Events 拖拽、`pushHistory/undo/redo`。
+- `assets/style.css`：`.mindmap-*`、`.selection-bar`、`.drag-handle`、`.drag-ghost`、`.is-drop`、`.board-links`。
 - `assets/workshop.js`：卡片分类、结构检查、导出提纲，不涉及拖拽。
 
 ## 5. 还可以继续做

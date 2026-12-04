@@ -187,7 +187,6 @@
       '<span class="brand-seal">评</span>' +
       '<span class="brand-text"><span class="brand-kicker">评论员养成计划</span><span class="brand-sub">IDEA WORKSHOP</span></span>' +
       '</a>' +
-      '<div class="issue-line"><span class="issue-no">时事评论 · 构思台</span><span class="issue-date">NO. 001</span></div>' +
       '<div class="hud">' +
       '<div class="hud-item"><b>' + c.claim + '</b><span>论点</span></div>' +
       '<div class="hud-item"><b>' + c.reason + '</b><span>论证</span></div>' +
@@ -210,7 +209,39 @@
     );
   }
 
+  function captureCardRects() {
+    const map = {};
+    document.querySelectorAll('.node-card[data-node-id]').forEach(function (card) {
+      map[card.dataset.nodeId] = card.getBoundingClientRect();
+    });
+    return map;
+  }
+
+  function animateCardPositions(prevRects) {
+    if (!prevRects || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('.node-card[data-node-id]').forEach(function (card) {
+      const prev = prevRects[card.dataset.nodeId];
+      const now = card.getBoundingClientRect();
+      if (!prev) {
+        card.animate(
+          [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }],
+          { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }
+        );
+        return;
+      }
+      const dx = prev.left - now.left;
+      const dy = prev.top - now.top;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        card.animate(
+          [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'translate(0,0)' }],
+          { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }
+        );
+      }
+    });
+  }
+
   function render() {
+    const prevRects = captureCardRects();
     const content = ui.view === 'admin' ? adminHTML() : workshopHTML();
     app.innerHTML = headerHTML() +
       '<main class="main main--full">' + content + '</main>' +
@@ -233,39 +264,74 @@
       }
       ui.scrollReport = false;
     }
-    document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId);
-    requestAnimationFrame(drawLinks);
+    document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId && !ui.editingNodeId);
+    requestAnimationFrame(function () {
+      drawLinks();
+      positionSelectionBar();
+      animateCardPositions(prevRects);
+    });
+  }
+
+  function positionSelectionBar() {
+    const bar = document.querySelector('.selection-bar');
+    const board = document.querySelector('.board-panel');
+    if (!bar || !board) return;
+    if (window.innerWidth <= 760) {
+      bar.style.left = '0';
+      bar.style.width = '100%';
+      bar.style.bottom = '0';
+      return;
+    }
+    const r = board.getBoundingClientRect();
+    bar.style.left = r.left + 'px';
+    bar.style.width = r.width + 'px';
+    bar.style.bottom = '16px';
   }
 
   function drawLinks() {
     const board = document.querySelector('.board-panel');
     if (!board) return;
+    const canvas = board.querySelector('.mindmap-canvas');
     const svg = board.querySelector('.board-links');
-    if (!svg) return;
-    const br = board.getBoundingClientRect();
-    const width = board.clientWidth;
-    const height = board.scrollHeight;
+    if (!canvas || !svg) return;
+    const br = canvas.getBoundingClientRect();
+    const width = canvas.scrollWidth;
+    const height = canvas.scrollHeight;
     const paths = [];
+    const mobile = window.innerWidth <= 760;
     const point = function (el, side) {
       const r = el.getBoundingClientRect();
+      if (side === 'top' || side === 'bottom') {
+        return {
+          x: r.left - br.left + r.width / 2,
+          y: (side === 'bottom' ? r.bottom : r.top) - br.top
+        };
+      }
       return {
-        x: r.left - br.left + r.width / 2,
-        y: side === 'bottom' ? r.bottom - br.top : r.top - br.top
+        x: (side === 'right' ? r.right : r.left) - br.left,
+        y: r.top - br.top + r.height / 2
       };
     };
     const line = function (a, b, cls) {
-      const d = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + (a.y + 18) + ', ' + b.x + ' ' + (b.y - 18) + ', ' + b.x + ' ' + b.y;
+      let d;
+      if (mobile) {
+        const dy = Math.max(14, Math.abs(b.y - a.y) * 0.38);
+        d = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + (a.y + dy) + ', ' + b.x + ' ' + (b.y - dy) + ', ' + b.x + ' ' + b.y;
+      } else {
+        const dx = Math.max(28, Math.abs(b.x - a.x) * 0.42);
+        d = 'M' + a.x + ' ' + a.y + ' C' + (a.x + dx) + ' ' + a.y + ', ' + (b.x - dx) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
+      }
       paths.push('<path class="' + cls + '" d="' + d + '"/>');
-      paths.push('<circle class="' + cls + '-dot" cx="' + b.x + '" cy="' + b.y + '" r="2.2"/>');
+      paths.push('<circle class="' + cls + '-dot" cx="' + b.x + '" cy="' + b.y + '" r="2"/>');
     };
-    const claim = board.querySelector('.node-card.type-claim');
-    const blocks = Array.prototype.slice.call(board.querySelectorAll('.reason-block'));
-    blocks.forEach(function (block) {
-      const reason = block.querySelector('.node-card.type-reason');
+    const claim = canvas.querySelector('.mindmap-root .node-card.type-claim');
+    const branches = Array.prototype.slice.call(canvas.querySelectorAll('.mindmap-branch'));
+    branches.forEach(function (branch) {
+      const reason = branch.querySelector('.branch-reason .node-card.type-reason');
       if (!reason) return;
-      if (claim) line(point(claim, 'bottom'), point(reason, 'top'), 'link-claim');
-      Array.prototype.slice.call(block.querySelectorAll('.evidence-children .node-card')).forEach(function (ev) {
-        line(point(reason, 'bottom'), point(ev, 'top'), 'link-evidence');
+      if (claim) line(point(claim, mobile ? 'bottom' : 'right'), point(reason, mobile ? 'top' : 'left'), 'link-claim');
+      Array.prototype.slice.call(branch.querySelectorAll('.branch-evidence .node-card')).forEach(function (ev) {
+        line(point(reason, mobile ? 'bottom' : 'right'), point(ev, mobile ? 'top' : 'left'), 'link-evidence');
       });
     });
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
@@ -311,13 +377,14 @@
       '<button type="button" class="text-btn" data-action="workshop-reset">重选方式</button>' +
       '</div>' +
       '</div>' +
-      '<div class="workshop-grid">' + boardHTML(ws) + chatHTML(ws) + '</div>' +
       '<div class="workshop-actions">' +
       '<button type="button" class="btn btn-primary" data-action="check-structure">检查结构 / 找茬<span class="btn-arrow">→</span></button>' +
       '<button type="button" class="btn btn-ghost" data-action="synthesize">' + (ws.mode === 'ideas-first' ? '汇总成论点' : '查看 / 修改论点') + '</button>' +
       '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
       '</div>' +
-      '<p class="workshop-footnote">点卡片选中，卡片上方出现操作条；拖左侧把手移动；双击卡片直接改。所有内容自动保存在本机。</p>' +
+      '<div class="workshop-grid">' + boardHTML(ws) + chatHTML(ws) + '</div>' +
+      selectionBarHTML(ws) +
+      '<p class="workshop-footnote">点卡片选中，页面底部出现操作条；拖左侧把手移动；双击卡片直接改。所有内容自动保存在本机。</p>' +
       (ui.helpOpen ? helpModalHTML() : '')
     );
   }
@@ -360,7 +427,7 @@
       '<div class="help-modal" role="dialog" aria-modal="true" aria-label="操作说明">' +
       '<div class="export-head"><div><b>怎么摆这张图</b><small>点选、拖动、双击，就够了</small></div><button type="button" class="modal-close" data-action="close-help">×</button></div>' +
       '<ul class="help-list">' +
-      '<li><b>点卡片</b>：选中它，卡片上方出现操作条，可以改类型、挂论据、编辑、删除。</li>' +
+      '<li><b>点卡片</b>：选中它，页面底部出现操作条，可以改类型、挂论据、编辑、删除。</li>' +
       '<li><b>拖左侧把手</b>：把想法拖进论证、把论据拖到某条论证下面。拖到目标上会高亮。</li>' +
       '<li><b>双击卡片</b>：直接在卡片里改文字；Esc 取消，⌘/Ctrl + Enter 保存。</li>' +
       '<li><b>拖不动时</b>：用操作条里的“类型 / 挂到”下拉框，效果一样。</li>' +
@@ -389,6 +456,11 @@
           '</button>'
         );
       }).join('') +
+      '</div>' +
+      '<div class="landing-features">' +
+      '<div><span class="feat-num">01</span><b>左图右聊</b><span>边说边把想法摆成一张图</span></div>' +
+      '<div><span class="feat-num">02</span><b>拖拽归类</b><span>论点、论证、论据各就各位</span></div>' +
+      '<div><span class="feat-num">03</span><b>一键导出</b><span>带走一份能继续写的提纲</span></div>' +
       '</div>' +
       '<p class="mode-note">助手会自动把每句话标成“论点 / 论证 / 论据 / 质疑”，但最后怎么摆，由你决定。</p>' +
       '</section>'
@@ -437,33 +509,33 @@
     });
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
     const others = ws.nodes.filter(function (n) { return n.type === 'other'; });
-    const reasonBlocks = reasons.length
+    const branches = reasons.length
       ? reasons.map(function (r, i) {
           const children = evidence.filter(function (e) { return e.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
           return (
-            '<div class="reason-block" data-drop="attach" data-reason-id="' + r.id + '">' +
-            nodeCardHTML(r, ws, i + 1) +
-            '<div class="evidence-children">' +
-            (children.length ? children.map(function (e) { return nodeCardHTML(e, ws, 0, r); }).join('') : '<span class="evidence-empty">把论据拖到这里</span>') +
+            '<div class="mindmap-branch" data-drop="attach" data-reason-id="' + r.id + '">' +
+            '<div class="branch-reason">' + nodeCardHTML(r, ws, i + 1) + '</div>' +
+            '<div class="branch-evidence">' +
+            (children.length ? children.map(function (e) { return nodeCardHTML(e, ws, 0, r); }).join('') : '<div class="branch-drop">把论据拖到这里</div>') +
             '</div>' +
             '</div>'
           );
         }).join('')
-      : '<div class="empty-slot">还没有论证。在右边继续聊，或把“想法池”里的卡片拖到这里。</div>';
+      : '<div class="branch-empty">还没有论证。在右边继续聊，或把“想法池”里的卡片拖到这里。</div>';
 
     return (
       '<section class="board-panel">' +
-      '<svg class="board-links" aria-hidden="true"></svg>' +
       '<div class="board-head"><div><b>思路图</b><small>点卡片选中 · 拖左侧把手移动 · 双击直接改</small></div><span class="board-tip">' + (claim ? '论点已就位' : '先找一句中心论点') + '</span></div>' +
-      selectionBarHTML(ws) +
-      '<div class="board-scroll">' +
-      '<div class="board-claim" data-drop="claim">' +
-      '<div class="board-label"><span>中心论点</span><small>一句话，带着整张图</small></div>' +
-      (claim ? nodeCardHTML(claim, ws) : '<div class="claim-empty">还没有中心论点。在右侧写一句判断，或点下方“汇总成论点”。</div>') +
+      '<div class="mindmap-scroll">' +
+      '<div class="mindmap-canvas">' +
+      '<svg class="board-links" aria-hidden="true"></svg>' +
+      '<div class="mindmap-root" data-drop="claim">' +
+      (claim ? nodeCardHTML(claim, ws) : '<div class="claim-empty">在右侧写一句判断，或点“汇总成论点”。</div>') +
       '</div>' +
-      '<div class="board-label"><span>论证链</span><small>每条论证下面可以挂论据</small></div>' +
-      '<div class="reason-list" data-drop="reason">' + reasonBlocks + '</div>' +
-      '<div class="board-pools">' +
+      '<div class="mindmap-branches" data-drop="reason">' + branches + '</div>' +
+      '</div>' +
+      '</div>' +
+      '<div class="board-trays">' +
       '<div class="board-pool" data-drop="evidence"><div class="pool-head"><span>论据池</span><small>' + unlinked.length + ' 条未归位</small></div>' +
       (unlinked.length ? unlinked.sort(function (a, b) { return a.order - b.order; }).map(function (e) { return nodeCardHTML(e, ws); }).join('') : '<span class="pool-empty">暂时没有待归位的论据</span>') +
       '</div>' +
@@ -472,7 +544,6 @@
       '</div>' +
       '<div class="board-pool" data-drop="other"><div class="pool-head"><span>想法池</span><small>还没归类的碎片</small></div>' +
       (others.length ? others.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '<span class="pool-empty">零碎想法会先到这里</span>') +
-      '</div>' +
       '</div>' +
       '</div>' +
       '</section>'
@@ -849,7 +920,7 @@
       '<li>点卡片选中，操作条按需出现；卡片不堆按钮。</li>' +
       '<li>拖把手移动，落点高亮；不拖拽也能用“类型 / 挂到”完成。</li>' +
       '<li>双击就地编辑，⌘Z 撤销，误操作可回退。</li>' +
-      '<li>论点—论证—论据固定纵向树，SVG 连线减少歧义。</li>' +
+      '<li>论点—论证—论据横向展开，SVG 曲线减少歧义。</li>' +
       '</ul></section>' +
       '</div>' +
       '<section class="admin-section"><div class="admin-section-head"><h3>卡片类型</h3><small>自动归类后可以手动改</small></div>' +
@@ -1220,8 +1291,9 @@
       document.body.classList.add('is-dragging');
     }
     if (drag.ghost) {
-      drag.ghost.style.left = (e.clientX - drag.offsetX) + 'px';
-      drag.ghost.style.top = (e.clientY - drag.offsetY) + 'px';
+      drag.ghost.style.left = '0';
+      drag.ghost.style.top = '0';
+      drag.ghost.style.transform = 'translate3d(' + (e.clientX - drag.offsetX) + 'px,' + (e.clientY - drag.offsetY) + 'px,0) rotate(1.2deg) scale(1.02)';
     }
     if (e.clientY < 90) window.scrollBy(0, -10);
     else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 10);
@@ -1281,7 +1353,10 @@
   let resizeTimer = null;
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(drawLinks, 120);
+    resizeTimer = setTimeout(function () {
+      drawLinks();
+      positionSelectionBar();
+    }, 120);
   });
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeunload', save);
