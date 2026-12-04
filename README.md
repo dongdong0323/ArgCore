@@ -70,6 +70,12 @@ pnpm run dev
 
 模块源码在 `argument-workshop/assets/coach.js`（规则与提示）和 `coach-view.js`（抽屉挂载与交互），由 `src/legacy.js` 在控制器之后加载。
 
+## 反馈提交与查看
+
+构思台页脚提供「提交作业」和「反馈数据」两个入口。学生在提交页填署名和一句反馈，连同当前构思提纲存入本机 localStorage；反馈数据页可查看、删除单条记录、导出 Markdown 或清空。当前为纯静态本机版本，等平台开放真实提交接口后，只需替换数据层读写，页面逻辑不动。
+
+模块源码在 `argument-workshop/assets/feedback.js`（记录层）和 `feedback-view.js`（视图挂载），由 `src/legacy.js` 顺序加载。
+
 ## 材料与标题
 
 首页分两步：**先只收作文材料**，点「继续」后才出现两种起步方式；不会一上来就把材料和方式挤在同一屏。
