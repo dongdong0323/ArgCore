@@ -5,6 +5,7 @@
   const OLD_KEY = 'commentator-academy-v1';
   const THEME_KEY = 'argument-workshop-theme';
   const LIB_KEY = 'argument-workshop-evidence-library-v1';
+  const RUBRIC_KEY = 'argument-workshop-rubric-v1';
   const app = document.getElementById('app');
 
   function defaultState() {
@@ -52,13 +53,17 @@
     evidenceUseId: null,
     evidenceUseSummary: '',
     evidenceUseTargets: [],
-    evidenceDetailId: null
+    evidenceDetailId: null,
+    scoreOpen: false,
+    scoreResult: null
   };
   ui.materialReady = !!(S.workshop && S.workshop.material && !S.workshop.mode);
   let history = [];
   let future = [];
   let theme = readTheme();
   let evidenceLibrary = loadEvidenceLibrary();
+  let rubric = loadRubric();
+  applyRubricFromUrl();
   let saveTimer = null;
   let toastTimer = null;
 
@@ -73,6 +78,49 @@
   }
   function saveEvidenceLibrary() {
     try { localStorage.setItem(LIB_KEY, JSON.stringify(evidenceLibrary)); } catch (err) { /* ignore */ }
+  }
+  function defaultRubric() {
+    return {
+      sample: '',
+      bands: [
+        { name: '一类', min: 85, criteria: '中心论点明确；分论点有递进；论据真实、有来源；有反方回应。' },
+        { name: '二类', min: 70, criteria: '中心论点清楚；分论点基本成立；论据相关但来源不足。' },
+        { name: '三类', min: 0, criteria: '中心论点模糊；分论点重复；论据缺失或悬空。' }
+      ]
+    };
+  }
+  function loadRubric() {
+    try {
+      const raw = localStorage.getItem(RUBRIC_KEY);
+      if (!raw) return defaultRubric();
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.sample !== 'string' || !Array.isArray(parsed.bands)) return defaultRubric();
+      const bands = parsed.bands.filter(function (b) {
+        return b && typeof b.name === 'string' && typeof b.criteria === 'string' && Number.isFinite(Number(b.min));
+      }).map(function (b) { return { name: b.name, min: Number(b.min), criteria: b.criteria }; });
+      return { sample: parsed.sample, bands: bands.length ? bands : defaultRubric().bands };
+    } catch (err) {
+      return defaultRubric();
+    }
+  }
+  function saveRubric(next) {
+    rubric = next;
+    try { localStorage.setItem(RUBRIC_KEY, JSON.stringify(rubric)); } catch (err) { /* ignore */ }
+  }
+  function encodeRubric(next) {
+    return btoa(unescape(encodeURIComponent(JSON.stringify(next))));
+  }
+  function decodeRubric(raw) {
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+    if (!parsed || typeof parsed.sample !== 'string' || !Array.isArray(parsed.bands)) throw new Error('invalid');
+    return parsed;
+  }
+  function applyRubricFromUrl() {
+    try {
+      const raw = new URLSearchParams(location.search).get('rubric');
+      if (!raw) return;
+      saveRubric(decodeRubric(raw));
+    } catch (err) { /* ignore malformed shared link */ }
   }
 
   function readTheme() {
@@ -259,7 +307,7 @@
       '<div class="masthead-inner">' +
       '<a class="brand" href="#/" aria-label="回到构思台">' +
       '<span class="brand-seal">论</span>' +
-      '<span class="brand-text"><span class="brand-kicker">议论文构思台</span><span class="brand-sub">ARGUMENT WORKSHOP</span></span>' +
+      '<span class="brand-text"><span class="brand-kicker">议论文构思台</span></span>' +
       '</a>' +
       '<div class="hud">' +
       '<div class="hud-item"><b>' + c.claim + '</b><span>论点</span></div>' +
@@ -277,8 +325,7 @@
     const onAdmin = ui.view === 'admin';
     return (
       '<footer class="site-foot"><span>议论文构思台</span><span class="foot-right">' +
-      '<span>本地规则演示</span>' +
-      '<button type="button" class="text-btn" data-action="' + (onAdmin ? 'home' : 'admin') + '">' + (onAdmin ? '返回构思台' : '管理员模式') + '</button>' +
+      '<button type="button" class="text-btn" data-action="' + (onAdmin ? 'home' : 'admin') + '">' + (onAdmin ? '返回构思台' : '教师设置') + '</button>' +
       (onAdmin ? '' : '<button type="button" class="text-btn" data-action="reset">清空构思</button>') +
       '</span></footer>' +
       '<div id="toast" class="toast" role="status" aria-live="polite"></div>'
@@ -326,6 +373,7 @@
       footerHTML() +
       (ui.view !== 'admin' ? evidenceDrawerHTML(ensureWorkshop()) : '') +
       (ui.importOpen ? importModalHTML() : '') +
+      scoreModalHTML() +
       (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '') +
       (ui.view === 'workshop' && S.workshop && S.workshop.mode ? '<div class="print-root" aria-hidden="true">' + outlineSheetHTML(S.workshop) + '</div>' : '');
     if (ui.chatDraft) {
@@ -506,7 +554,6 @@
       '<label>适用方向（可选）<textarea id="ev-note" rows="2" placeholder="这段证据可以用在哪些分论点？有什么边界？"></textarea></label>' +
       '<label class="ev-verify"><input id="ev-verify" type="checkbox" /> 我已核对来源真实，并确认它和分论点相关</label>' +
       '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-save">存入我的论据库</button><button type="button" class="ev-btn" data-action="evidence-cancel-form">取消</button></div>' +
-      '<p class="ev-help">来源是必填项。助手不会替你编造论据。</p>' +
       '</div>'
     );
   }
@@ -524,7 +571,6 @@
             return '<label class="ev-check"><input type="checkbox" data-evidence-target="' + r.id + '"' + (ui.evidenceUseTargets.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论点 ' + (i + 1) + ' · ' + esc(r.text.slice(0, 28)) + '</span></label>';
           }).join('') + '</div>'
         : '<p class="ev-empty">还没有分论点。先在思路图里建一条。</p>') +
-      '<p class="ev-help">详细内容留在“我的论据库”；思路图卡片只放你写的概括。</p>' +
       '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use-save">加入思路图</button><button type="button" class="ev-btn" data-action="evidence-use-cancel">取消</button></div>' +
       '</div>'
     );
@@ -535,7 +581,6 @@
     if (useItem) return evidenceUseHTML(ws, useItem);
     return (
       '<div class="ev-lib-head"><span>我的论据库</span><button type="button" class="ev-btn" data-action="evidence-add-form">＋ 新增</button></div>' +
-      '<p class="ev-help">跨构思保存，和本次的“论据池”分开。用的时候要你自己概括。</p>' +
       (ui.evidenceFormOpen ? evidenceFormHTML() : '') +
       (evidenceLibrary.length
         ? evidenceLibrary.map(function (item) {
@@ -548,7 +593,7 @@
               '<div class="ev-item-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use" data-id="' + item.id + '">用于分论点</button><button type="button" class="ev-btn" data-action="evidence-detail" data-id="' + item.id + '">' + (open ? '收起' : '展开') + '</button><button type="button" class="ev-btn ev-btn-danger" data-action="evidence-delete" data-id="' + item.id + '">删除</button></div>' +
               '</article>';
           }).join('')
-        : '<p class="ev-empty">还没有论据。可以先把检索到的真实来源录入这里。</p>')
+        : '')
     );
   }
 
@@ -559,7 +604,7 @@
     const hints = ui.evidenceHints || [];
     return (
       '<aside class="evidence-drawer" aria-label="论据助手">' +
-      '<div class="ev-head"><div><b>论据助手</b><small>真实来源 · 自己概括</small></div><button type="button" class="ev-close" data-action="close-evidence" aria-label="关闭">×</button></div>' +
+      '<div class="ev-head"><div><b>论据助手</b></div><button type="button" class="ev-close" data-action="close-evidence" aria-label="关闭">×</button></div>' +
       '<div class="ev-tabs"><button type="button" class="ev-tab' + (find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="find">找论据</button><button type="button" class="ev-tab' + (!find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="library">我的论据库 <span>' + evidenceLibrary.length + '</span></button></div>' +
       '<div class="ev-body">' +
       (find
@@ -571,7 +616,7 @@
             : '<p class="ev-empty">先在思路图里建分论点，再来找论据。</p>') +
           '<label class="ev-query-label">你想证明什么？<textarea id="evidence-query" rows="2" placeholder="例如：需要一项关于……的数据，或一个真实案例">' + esc(ui.evidenceQuery) + '</textarea></label>' +
           '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-find">生成检索方向</button><button type="button" class="ev-btn" data-action="evidence-add-form">手动录入论据</button></div>' +
-          '<p class="ev-warning">助手不编造论据。它只给检索方向和记录模板；来源、年份和链接要由你核对。</p>' +
+          '<p class="ev-warning">助手不编造论据；来源需自己核对。</p>' +
           (hints.length
             ? hints.map(function (h) {
                 return '<div class="ev-hint"><b>' + esc(h.claim) + '</b><ul>' + h.types.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="ev-links">' + h.links.map(function (l) { return '<a href="' + l.url + '" target="_blank" rel="noopener">' + l.label + ' ↗</a>'; }).join('') + '</div></div>';
@@ -603,12 +648,11 @@
     return (
       '<div class="modal-backdrop" data-action="close-title">' +
       '<div class="title-modal" role="dialog" aria-modal="true" aria-label="拟标题">' +
-      '<div class="export-head"><div><b>拟标题</b><small>标题可以最后再定，先有自己的判断</small></div><button type="button" class="modal-close" data-action="close-title">×</button></div>' +
+      '<div class="export-head"><div><b>拟标题</b></div><button type="button" class="modal-close" data-action="close-title">×</button></div>' +
       '<label class="title-field">标题<input id="title-input" type="text" value="' + esc(ws.title || '') + '" placeholder="写一个标题，或从下面选一个" /></label>' +
       '<div class="title-suggestions">' + suggestions.map(function (x) {
         return '<button type="button" data-action="title-suggestion" data-title="' + esc(x) + '">' + esc(x) + '</button>';
       }).join('') + '</div>' +
-      '<p class="title-hint">这些是本地规则生成的候选，不一定好；可以自己改。</p>' +
       '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="save-title">保存标题</button><button type="button" class="btn btn-ghost" data-action="close-title">关闭</button></div>' +
       '</div>' +
       '</div>'
@@ -620,9 +664,7 @@
       '<div class="modal-backdrop" data-action="close-import">' +
       '<div class="import-modal" role="dialog" aria-modal="true" aria-label="从文章梳理">' +
       '<div class="export-head"><div><b>从一篇文章梳理</b><small>先有文章，再把它拆成结构</small></div><button type="button" class="modal-close" data-action="close-import">×</button></div>' +
-      '<p class="import-note">粘贴一篇完整文章或议论文。会用本地规则找中心论点、分论点、论据和反方，生成一张可继续改的思维导图。</p>' +
       '<label class="import-field">文章正文<textarea id="import-article" rows="10" placeholder="粘贴文章正文……">' + esc(ui.importText || '') + '</textarea></label>' +
-      '<p class="import-hint">这是本地初步梳理，不是大模型精读；生成的卡片都可以改、拖、删。</p>' +
       '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="import-article">梳理成思维导图</button><button type="button" class="btn btn-ghost" data-action="close-import">取消</button></div>' +
       '</div>' +
       '</div>'
@@ -761,7 +803,6 @@
     if (!ws.mode) {
       return (
         '<header class="level-head level-head--simple"><h2 class="level-tag">构思台</h2></header>' +
-        '<p class="workshop-deck">' + COURSE.deck + '</p>' +
         modeSelectHTML(ws)
       );
     }
@@ -782,6 +823,7 @@
       '<div class="material-banner"><span class="material-label">作文材料</span><p class="material-text">' + esc(ws.material || '') + '</p></div>' +
       '<div class="workshop-actions">' +
       '<button type="button" class="btn btn-primary" data-action="check-structure">检查结构 / 找茬<span class="btn-arrow">→</span></button>' +
+      '<button type="button" class="btn btn-ghost" data-action="quick-score">快速定档</button>' +
       '<button type="button" class="btn btn-ghost" data-action="synthesize">' + (ws.mode === 'ideas-first' ? '汇总成论点' : '查看 / 修改论点') + '</button>' +
       '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
       '<button type="button" class="btn btn-ghost" data-action="open-import">从文章梳理</button>' +
@@ -854,14 +896,13 @@
     return (
       '<section class="mode-select material-step">' +
       '<div class="topic-card">' +
-      '<label class="topic-label" for="material-input"><span>作文材料</span><small>先贴材料；标题和结构都可以后面再定</small></label>' +
+      '<label class="topic-label" for="material-input"><span>作文材料</span></label>' +
       '<textarea id="material-input" class="topic-input" rows="8" placeholder="粘贴作文材料、题目要求，或你想讨论的现象……">' + esc(ws.material || '') + '</textarea>' +
       '</div>' +
       '<div class="material-step-actions">' +
       '<button type="button" class="btn btn-primary" data-action="confirm-material">继续，选择开始方式<span class="btn-arrow">→</span></button>' +
       '<button type="button" class="btn btn-ghost" data-action="open-import">从一篇文章梳理</button>' +
       '</div>' +
-      '<p class="material-step-hint">第一步只收材料。下一步再决定：先定论点，还是先聊想法。</p>' +
       '</section>'
     );
   }
@@ -882,9 +923,6 @@
           '<button type="button" class="mode-card" data-action="workshop-mode" data-mode="' + m.id + '">' +
           '<span class="mode-num">' + (m.id === 'thesis-first' ? 'A' : 'B') + '</span>' +
           '<h3>' + m.name + '</h3>' +
-          '<p>' + m.desc + '</p>' +
-          '<span class="mode-flow">' + m.flow + '</span>' +
-          '<span class="mode-start">用这种方式开始 →</span>' +
           '</button>'
         );
       }).join('') +
@@ -915,29 +953,29 @@
             '</div>'
           );
         }).join('')
-      : '<div class="branch-empty">还没有分论点。在右边继续聊，或把“想法池”里的卡片拖到这里。</div>';
+      : '';
 
     return (
       '<section class="board-panel">' +
-      '<div class="board-head"><div><b>思路图</b></div><span class="board-tip">' + (claim ? '箭头 = 支撑方向' : '先找一句中心论点') + '</span></div>' +
+      '<div class="board-head"><div><b>思路图</b></div></div>' +
       '<div class="mindmap-scroll">' +
       '<div class="mindmap-canvas">' +
       '<svg class="board-links" aria-hidden="true"></svg>' +
       '<div class="mindmap-root" data-drop="claim">' +
-      (claim ? nodeCardHTML(claim, ws) : '<div class="claim-empty">在右侧写一句判断，或点“汇总成论点”。</div>') +
+      (claim ? nodeCardHTML(claim, ws) : '<div class="claim-empty">写一句判断</div>') +
       '</div>' +
       '<div class="mindmap-branches" data-drop="reason">' + branches + '</div>' +
       '</div>' +
       '</div>' +
       '<div class="board-trays">' +
-      '<div class="board-pool" data-drop="evidence"><div class="pool-head"><span>论据池</span><small>' + unlinked.length + ' 条未归位</small></div>' +
-      (unlinked.length ? unlinked.sort(function (a, b) { return a.order - b.order; }).map(function (e) { return nodeCardHTML(e, ws); }).join('') : '<span class="pool-empty">暂时没有待归位的论据</span>') +
+      '<div class="board-pool" data-drop="evidence"><div class="pool-head"><span>论据池</span></div>' +
+      (unlinked.length ? unlinked.sort(function (a, b) { return a.order - b.order; }).map(function (e) { return nodeCardHTML(e, ws); }).join('') : '') +
       '</div>' +
-      '<div class="board-pool" data-drop="counter"><div class="pool-head"><span>质疑 / 反方</span><small>不是必须，但很有用</small></div>' +
-      (counters.length ? counters.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '<span class="pool-empty">可以写一句“有人可能会说……”</span>') +
+      '<div class="board-pool" data-drop="counter"><div class="pool-head"><span>质疑 / 反方</span></div>' +
+      (counters.length ? counters.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '') +
       '</div>' +
-      '<div class="board-pool" data-drop="other"><div class="pool-head"><span>想法池</span><small>还没归类的碎片</small></div>' +
-      (others.length ? others.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '<span class="pool-empty">零碎想法会先到这里</span>') +
+      '<div class="board-pool" data-drop="other"><div class="pool-head"><span>想法池</span></div>' +
+      (others.length ? others.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '') +
       '</div>' +
       '</div>' +
       '</section>'
@@ -978,14 +1016,13 @@
       : ['我觉得……', '问题在于……', '比如说……', '但是……', '帮我想想'];
     return (
       '<aside class="chat-panel">' +
-      '<div class="chat-head"><div><b>构思助手</b><small>本地演示</small></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
+      '<div class="chat-head"><div><b>构思助手</b></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
       '<div class="chat-messages" id="chat-messages">' + ws.messages.map(chatMessageHTML).join('') + '</div>' +
       candidateHTML() +
       '<div class="chat-quick">' + chips.map(function (c) {
         return '<button type="button" class="chat-chip" data-action="chat-chip" data-text="' + esc(c) + '">' + c + '</button>';
       }).join('') + '</div>' +
       '<div class="chat-input"><textarea id="chat-input" rows="2" placeholder="写下你的想法，一句一句来……">' + esc(ui.chatDraft) + '</textarea><button type="button" class="btn btn-primary btn-send" data-action="chat-send">发送</button></div>' +
-      '<div class="chat-foot">Enter 发送 · Shift + Enter 换行</div>' +
       '</aside>'
     );
   }
@@ -1370,54 +1407,99 @@
     );
   }
 
+  function bigramSet(text) {
+    const clean = String(text || '').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '');
+    const set = new Set();
+    for (let i = 0; i < clean.length - 1; i += 1) {
+      const pair = clean.slice(i, i + 2);
+      if (/^[\u4e00-\u9fa5]{2}$/.test(pair)) set.add(pair);
+    }
+    return set;
+  }
+  function overlapOf(a, b) {
+    const small = a.size < b.size ? a : b;
+    const large = a.size < b.size ? b : a;
+    if (!small.size) return 0;
+    let hit = 0;
+    small.forEach(function (x) { if (large.has(x)) hit += 1; });
+    return hit / small.size;
+  }
+  function scoreWorkshop(ws) {
+    const report = window.Workshop.check(ws);
+    const body = ws.nodes.map(function (n) { return (n.text || '') + ' ' + (n.full || ''); }).join(' ') + ' ' + (ws.title || '');
+    const sample = (rubric.sample || '').trim();
+    if (!sample) {
+      return { error: '请老师先在“教师设置”里填写范文和评分标准。' };
+    }
+    const bodySet = bigramSet(body);
+    const sampleSet = bigramSet(sample);
+    const sampleSim = overlapOf(bodySet, sampleSet);
+    const claim = wsClaim(ws);
+    const reasons = wsReasons(ws);
+    const evidence = wsEvidence(ws);
+    const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
+    const rubricText = rubric.bands.map(function (b) { return b.criteria; }).join(' ');
+    const checks = [
+      { label: '中心论点', word: /论点|判断/, pass: !!claim },
+      { label: '分论点', word: /分论点|理由|递进/, pass: reasons.length >= 2 },
+      { label: '论据', word: /论据|证据|例子/, pass: evidence.length >= 1 },
+      { label: '来源', word: /来源|作者|年份|可查|真实/, pass: evidence.some(function (e) { return !!e.source; }) },
+      { label: '反方', word: /反方|质疑|回应/, pass: counters.length >= 1 }
+    ];
+    const active = checks.filter(function (c) { return c.word.test(rubricText); });
+    const coverage = (active.length ? active.filter(function (c) { return c.pass; }).length / active.length : 0);
+    const raw = report.score * 0.70 + sampleSim * 100 * 0.15 + coverage * 100 * 0.15;
+    const score = Math.max(0, Math.min(100, Math.round(raw)));
+    const bands = rubric.bands.slice().sort(function (a, b) { return b.min - a.min; });
+    const band = bands.find(function (b) { return score >= b.min; }) || bands[bands.length - 1];
+    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage };
+  }
+
+  function scoreModalHTML() {
+    if (!ui.scoreOpen) return '';
+    const r = ui.scoreResult || {};
+    const body = r.error
+      ? '<p class="score-error">' + esc(r.error) + '</p>'
+      : '<div class="score-band"><span>' + esc(r.band.name) + '</span><b>' + r.score + '</b><small>/ 100</small></div>' +
+        '<div class="score-metrics">' +
+        '<div><span>结构</span><b>' + r.structure + '</b></div>' +
+        '<div><span>范文贴合</span><b>' + Math.round(r.sampleSim * 100) + '%</b></div>' +
+        '<div><span>标准覆盖</span><b>' + Math.round(r.coverage * 100) + '%</b></div>' +
+        '</div>' +
+        '<p class="score-criteria">' + esc(r.band.criteria) + '</p>' +
+        '<p class="score-note">本地规则初判 · 老师最终评分</p>';
+    return (
+      '<div class="modal-backdrop">' +
+      '<div class="score-modal" role="dialog" aria-modal="true" aria-label="快速定档">' +
+      '<div class="export-head"><div><b>快速定档</b></div><button type="button" class="modal-close" data-action="close-score">×</button></div>' +
+      body +
+      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="close-score">知道了</button></div>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function rubricEditorHTML() {
+    return (
+      '<section class="admin-section rubric-editor">' +
+      '<div class="admin-section-head"><h3>课堂评分标准</h3><div class="rubric-actions"><button type="button" class="btn btn-ghost btn-mini" data-action="copy-rubric-link">复制课堂链接</button><button type="button" class="btn btn-primary btn-mini" data-action="save-rubric">保存标准</button></div></div>' +
+      '<label class="rubric-field">范文<textarea id="rubric-sample" rows="6" placeholder="粘贴一篇教师范文……">' + esc(rubric.sample || '') + '</textarea></label>' +
+      '<div class="rubric-bands">' + rubric.bands.map(function (b, i) {
+        return '<div class="rubric-band">' +
+          '<div class="rubric-band-top"><input id="rubric-name-' + i + '" type="text" value="' + esc(b.name) + '" aria-label="档位名称" /><input id="rubric-min-' + i + '" type="number" min="0" max="100" value="' + esc(String(b.min)) + '" aria-label="最低分" /></div>' +
+          '<textarea id="rubric-criteria-' + i + '" rows="3" placeholder="这一档的标准……">' + esc(b.criteria) + '</textarea>' +
+          '</div>';
+      }).join('') + '</div>' +
+      '</section>'
+    );
+  }
+
   /* ---------------- 管理员总览 ---------------- */
   function adminHTML() {
-    const ws = ensureWorkshop();
-    const c = ws.mode ? wsCount(ws) : { claim: 0, reason: 0, evidence: 0 };
-    const total = ws.mode ? (c.claim + c.reason + c.evidence + c.counter + c.other) : 0;
-    const flow = ['选方式', '说想法', '自动归类', '收论点', '搭分论点', '检查 / 导出'];
     return (
-      '<div class="admin-head"><div class="admin-kicker">管理员模式 · 只读总览</div><h2 class="level-tag">构思台框架</h2>' +
-      '<p class="admin-lede">一个不绑定题目的议论文构思台：把零散想法收成中心论点、分论点和论据，再检查、导出。</p>' +
-      '<p class="admin-topic">' + (ws.material ? '当前材料：' + esc(ws.material) : '当前材料：未填写') + '<br>' + (ws.title ? '当前标题：' + esc(ws.title) : '当前标题：待拟') + '</p></div>' +
-      '<div class="admin-stats">' +
-      '<div><b>2</b><span>起步方式</span></div>' +
-      '<div><b>5</b><span>卡片类型</span></div>' +
-      '<div><b>1</b><span>张思路图</span></div>' +
-      '<div><b>' + total + '</b><span>当前卡片</span></div>' +
-      '</div>' +
-      '<div class="admin-flow">' + flow.map(function (f, i) {
-        return '<span class="admin-flow-item">' + f + '</span>' + (i < flow.length - 1 ? '<span class="admin-flow-arrow">→</span>' : '');
-      }).join('') + '</div>' +
-      '<div class="admin-grid">' +
-      '<section class="admin-card"><h3>两种起步方式</h3>' +
-      COURSE.modes.map(function (m) { return '<p><b>' + m.tag + ' · ' + m.name + '</b><br>' + m.desc + '</p>'; }).join('') +
-      '<p class="admin-muted">两条路最后都落到同一张图：中心论点 → 分论点 → 论据。</p></section>' +
-      '<section class="admin-card"><h3>不绑定题目</h3>' +
-      '<p>没有预设材料。任何议论文题目都可以用同一套结构：先写判断，再补理由和证据。</p>' +
-      '<p class="admin-muted">没有关卡，没有固定页数，只有一张可以改的图。</p></section>' +
-      '<section class="admin-card"><h3>自动归类规则</h3><ul>' +
-      COURSE.classification.map(function (x) { return '<li><b>' + x.label + '</b>：' + x.rule + '</li>'; }).join('') +
-      '</ul><p class="admin-muted">这是本地规则，遇到反讽、双重否定或长句可能误判；学生可以用操作条手动改。</p></section>' +
-      '<section class="admin-card"><h3>结构检查看什么</h3><ul>' +
-      COURSE.checks.map(function (x) { return '<li>' + x + '</li>'; }).join('') +
-      '</ul></section>' +
-      '<section class="admin-card admin-card-wide"><h3>交互原则</h3><ul>' +
-      '<li>点卡片选中，操作条按需出现；卡片不堆按钮。</li>' +
-      '<li>拖把手移动，落点高亮；不拖拽也能用“类型 / 挂到”完成。</li>' +
-      '<li>双击就地编辑，⌘Z 撤销，误操作可回退。</li>' +
-      '<li>论点—分论点—论据横向展开，SVG 曲线减少歧义。</li>' +
-      '<li>日间 / 夜间双主题，内置书宋，正文 13–14px。</li>' +
-      '<li>结构报告从两栏底部弹出；论据库跨构思保存，取用需自己概括。</li>' +
-      '</ul></section>' +
-      '</div>' +
-      '<section class="admin-section"><div class="admin-section-head"><h3>卡片类型</h3><small>自动归类后可以手动改</small></div>' +
-      '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>类型</th><th>作用</th></tr></thead><tbody>' +
-      COURSE.types.map(function (t) { return '<tr><td>' + t.label + '</td><td>' + t.desc + '</td></tr>'; }).join('') +
-      '</tbody></table></div></section>' +
-      '<section class="admin-section"><div class="admin-section-head"><h3>导出提纲包含什么</h3><small>学生最后拿走的东西</small></div>' +
-      '<div class="admin-card"><ul><li>中心论点</li><li>分论点链（每条分论点下面挂论据）</li><li>质疑 / 反方</li><li>还没归类的想法</li><li>一句话逻辑链</li><li>结构体检结果</li></ul></div></section>' +
-      '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button>' + (ws.mode ? '<span class="admin-muted">当前已有一次构思，打开会接着上次继续。</span>' : '') + '</div>'
+      '<div class="admin-head"><div class="admin-kicker">教师设置</div><h2 class="level-tag">课堂设置</h2></div>' +
+      rubricEditorHTML() +
+      '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button></div>'
     );
   }
 
@@ -1627,6 +1709,64 @@
         return;
       }
       importArticle(text);
+      return;
+    }
+    if (action === 'quick-score') {
+      if (!wsClaim(ensureWorkshop())) {
+        toast('先有中心论点，再快速定档。');
+        return;
+      }
+      if (!(rubric.sample || '').trim()) {
+        ui.scoreResult = { error: '请老师先在“教师设置”里填写范文和评分标准。' };
+      } else {
+        ui.scoreResult = scoreWorkshop(ensureWorkshop());
+      }
+      ui.scoreOpen = true;
+      render();
+      return;
+    }
+    if (action === 'close-score') {
+      ui.scoreOpen = false;
+      render();
+      return;
+    }
+    if (action === 'save-rubric') {
+      const sample = (document.getElementById('rubric-sample')?.value || '').trim();
+      if (!sample) {
+        toast('先粘贴一篇范文。');
+        return;
+      }
+      const bands = rubric.bands.map(function (b, i) {
+        return {
+          name: (document.getElementById('rubric-name-' + i)?.value || '').trim() || b.name,
+          min: Math.max(0, Math.min(100, Number(document.getElementById('rubric-min-' + i)?.value || 0))),
+          criteria: (document.getElementById('rubric-criteria-' + i)?.value || '').trim() || b.criteria
+        };
+      });
+      saveRubric({ sample: sample, bands: bands });
+      render();
+      toast('评分标准已保存。');
+      return;
+    }
+    if (action === 'copy-rubric-link') {
+      const sample = (document.getElementById('rubric-sample')?.value || '').trim();
+      const bands = rubric.bands.map(function (b, i) {
+        return {
+          name: (document.getElementById('rubric-name-' + i)?.value || '').trim() || b.name,
+          min: Math.max(0, Math.min(100, Number(document.getElementById('rubric-min-' + i)?.value || 0))),
+          criteria: (document.getElementById('rubric-criteria-' + i)?.value || '').trim() || b.criteria
+        };
+      });
+      if (!sample) { toast('先粘贴一篇范文。'); return; }
+      const next = { sample: sample, bands: bands };
+      saveRubric(next);
+      const base = location.origin === 'null' ? location.href.split('?')[0] : location.origin + location.pathname;
+      const link = base + '?rubric=' + encodeURIComponent(encodeRubric(next)) + '#/workshop';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(function () { toast('课堂链接已复制。'); });
+      } else {
+        window.prompt('复制课堂链接', link);
+      }
       return;
     }
     if (action === 'open-title') {

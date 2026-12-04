@@ -274,6 +274,7 @@ async function classify(text) {
 │   ├── screenshot-report.png
 │   ├── screenshot-evidence.png
 │   ├── screenshot-pdf.png
+│   ├── screenshot-score.png
 │   └── screenshot-admin.png
 └── README.md
 ```
