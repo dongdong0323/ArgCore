@@ -2372,3 +2372,59 @@ html[data-theme="light"] #app {
 @media (max-width: 1007px) {
   .main--workspace { padding-top: 12px; }
 }
+
+/* 先定题，再选方式 */
+.topic-card {
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  margin-bottom: 18px;
+}
+.topic-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.topic-label span { color: var(--ink); font-family: var(--book); font-size: 15px; }
+.topic-label small { color: var(--ink-faint); font-size: 9px; letter-spacing: 0.06em; }
+.topic-input {
+  width: 100%;
+  min-height: 56px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ink);
+  font-family: var(--book);
+  font-size: 15px;
+  line-height: 1.8;
+  padding: 8px 10px;
+  resize: vertical;
+}
+.topic-input::placeholder { color: var(--ink-faint); }
+.topic-input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px rgba(91, 157, 255, 0.10); }
+.mode-card.is-locked { opacity: 0.55; }
+.mode-card.is-locked:hover { opacity: 0.8; }
+.workshop-topic {
+  flex: 1;
+  min-width: 0;
+  margin: 0 16px;
+  color: var(--ink-soft);
+  font-family: var(--book);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workshop-topic span { margin-right: 8px; color: var(--ink-faint); font-family: var(--sans); font-size: 9px; letter-spacing: 0.12em; }
+.admin-topic { margin-top: 9px; color: var(--ink-soft); font-family: var(--book); font-size: 13px; }
+html[data-theme="light"] .topic-card { background: rgba(255, 255, 255, 0.54); border-color: rgba(255, 255, 255, 0.82); }
+html[data-theme="light"] .topic-input { background: rgba(255, 255, 255, 0.62); border-color: rgba(20, 40, 70, 0.10); color: #202a38; }
+html[data-theme="light"] .topic-input::placeholder { color: #8b95a4; }
+html[data-theme="light"] .admin-topic { color: #4e5a6b; }
+@media (max-width: 1007px) {
+  .workshop-topic { flex-basis: 100%; order: 3; margin: 4px 0 0; }
+}
+
+/* 未输入题目时的方式卡仍要可读 */
+.mode-card.is-locked { opacity: 0.72; }
+.mode-card.is-locked:hover { opacity: 0.88; }
