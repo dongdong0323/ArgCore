@@ -4,6 +4,7 @@
   const NEW_KEY = 'commentator-workshop-v2';
   const OLD_KEY = 'commentator-academy-v1';
   const THEME_KEY = 'argument-workshop-theme';
+  const LIB_KEY = 'argument-workshop-evidence-library-v1';
   const app = document.getElementById('app');
 
   function defaultState() {
@@ -35,13 +36,39 @@
     exportText: '',
     chatDraft: '',
     helpOpen: false,
-    cancelEdit: false
+    cancelEdit: false,
+    reportOpen: false,
+    report: null,
+    evidenceOpen: false,
+    evidenceTab: 'find',
+    evidenceSelected: [],
+    evidenceQuery: '',
+    evidenceHints: null,
+    evidenceFormOpen: false,
+    evidenceUseId: null,
+    evidenceUseSummary: '',
+    evidenceUseTargets: [],
+    evidenceDetailId: null
   };
   let history = [];
   let future = [];
   let theme = readTheme();
+  let evidenceLibrary = loadEvidenceLibrary();
   let saveTimer = null;
   let toastTimer = null;
+
+  function loadEvidenceLibrary() {
+    try {
+      const raw = localStorage.getItem(LIB_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.filter(function (x) { return x && x.id && x.title && x.source && x.detail; }) : [];
+    } catch (err) {
+      return [];
+    }
+  }
+  function saveEvidenceLibrary() {
+    try { localStorage.setItem(LIB_KEY, JSON.stringify(evidenceLibrary)); } catch (err) { /* ignore */ }
+  }
 
   function readTheme() {
     try {
@@ -183,6 +210,8 @@
   }
   function pushHistory() {
     if (!S.workshop) return;
+    ui.reportOpen = false;
+    ui.report = null;
     history.push(snapshotWorkshop());
     if (history.length > 40) history.shift();
     future = [];
@@ -194,6 +223,8 @@
     ui.selectedNodeId = null;
     ui.editingNodeId = null;
     ui.candidate = null;
+    ui.reportOpen = false;
+    ui.report = null;
     save();
     render();
     toast('已撤销');
@@ -205,6 +236,8 @@
     ui.selectedNodeId = null;
     ui.editingNodeId = null;
     ui.candidate = null;
+    ui.reportOpen = false;
+    ui.report = null;
     save();
     render();
     toast('已重做');
@@ -223,7 +256,7 @@
       '</a>' +
       '<div class="hud">' +
       '<div class="hud-item"><b>' + c.claim + '</b><span>论点</span></div>' +
-      '<div class="hud-item"><b>' + c.reason + '</b><span>论证</span></div>' +
+      '<div class="hud-item"><b>' + c.reason + '</b><span>分论点</span></div>' +
       '<div class="hud-item"><b>' + c.evidence + '</b><span>论据</span></div>' +
       '</div>' +
       themeButtonHTML() +
@@ -283,7 +316,8 @@
     app.innerHTML = headerHTML() +
       '<main class="main main--full' + (landing ? ' main--landing' : '') + (workspace ? ' main--workspace' : '') + '">' + content + '</main>' +
       footerHTML() +
-      (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '');
+      (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '') +
+      (ui.view === 'workshop' && S.workshop && S.workshop.mode ? '<div class="print-root" aria-hidden="true">' + outlineSheetHTML(S.workshop) + '</div>' : '');
     if (ui.chatDraft) {
       const input = document.getElementById('chat-input');
       if (input) input.value = ui.chatDraft;
@@ -301,10 +335,11 @@
       }
       ui.scrollReport = false;
     }
-    document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId && !ui.editingNodeId);
+    document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId && !ui.editingNodeId && !ui.reportOpen);
     requestAnimationFrame(function () {
       drawLinks();
       positionSelectionBar();
+      positionReportDock();
       animateCardPositions(prevRects);
     });
   }
@@ -323,6 +358,22 @@
     bar.style.left = r.left + 'px';
     bar.style.width = r.width + 'px';
     bar.style.bottom = '16px';
+  }
+
+  function positionReportDock() {
+    const dock = document.querySelector('.report-dock');
+    const grid = document.querySelector('.workshop-grid');
+    if (!dock || !grid) return;
+    if (window.innerWidth <= 760) {
+      dock.style.left = '0';
+      dock.style.width = '100%';
+      dock.style.bottom = '0';
+      return;
+    }
+    const r = grid.getBoundingClientRect();
+    dock.style.left = r.left + 'px';
+    dock.style.width = r.width + 'px';
+    dock.style.bottom = '16px';
   }
 
   function drawLinks() {
@@ -356,9 +407,11 @@
         d = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + (a.y + dy) + ', ' + b.x + ' ' + (b.y - dy) + ', ' + b.x + ' ' + b.y;
       } else {
         const dx = Math.max(28, Math.abs(b.x - a.x) * 0.42);
-        d = 'M' + a.x + ' ' + a.y + ' C' + (a.x + dx) + ' ' + a.y + ', ' + (b.x - dx) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
+        const dir = b.x >= a.x ? 1 : -1;
+        d = 'M' + a.x + ' ' + a.y + ' C' + (a.x + dir * dx) + ' ' + a.y + ', ' + (b.x - dir * dx) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
       }
-      paths.push('<path class="' + cls + '" d="' + d + '"/>');
+      const marker = cls === 'link-claim' ? 'arrow-claim' : 'arrow-evidence';
+      paths.push('<path class="' + cls + '" d="' + d + '" marker-end="url(#' + marker + ')"/>');
       paths.push('<circle class="' + cls + '-dot" cx="' + b.x + '" cy="' + b.y + '" r="2"/>');
     };
     const claim = canvas.querySelector('.mindmap-root .node-card.type-claim');
@@ -366,15 +419,158 @@
     branches.forEach(function (branch) {
       const reason = branch.querySelector('.branch-reason .node-card.type-reason');
       if (!reason) return;
-      if (claim) line(point(claim, mobile ? 'bottom' : 'right'), point(reason, mobile ? 'top' : 'left'), 'link-claim');
+      if (claim) line(point(reason, mobile ? 'top' : 'left'), point(claim, mobile ? 'bottom' : 'right'), 'link-claim');
       Array.prototype.slice.call(branch.querySelectorAll('.branch-evidence .node-card')).forEach(function (ev) {
-        line(point(reason, mobile ? 'bottom' : 'right'), point(ev, mobile ? 'top' : 'left'), 'link-evidence');
+        line(point(ev, mobile ? 'top' : 'left'), point(reason, mobile ? 'bottom' : 'right'), 'link-evidence');
       });
     });
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('width', width);
     svg.setAttribute('height', height);
-    svg.innerHTML = paths.join('');
+    svg.innerHTML = '<defs>' +
+      '<marker id="arrow-claim" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#5b9dff"/></marker>' +
+      '<marker id="arrow-evidence" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ff9f5a"/></marker>' +
+      '</defs>' + paths.join('');
+  }
+
+  function reportDockHTML() {
+    const report = ui.report;
+    if (!ui.reportOpen || !report) return '';
+    return (
+      '<div class="report-dock" role="dialog" aria-label="结构体检">' +
+      '<div class="report-dock-head"><div><span class="report-dock-kicker">结构体检</span><b>' + esc(report.grade) + '</b><small>' + report.score + ' / 100</small></div><button type="button" class="report-dock-close" data-action="close-report" aria-label="关闭">×</button></div>' +
+      '<ul class="report-issues">' + report.issues.map(function (issue) {
+        return '<li class="issue-' + issue.level + '">' + esc(issue.text) + '</li>';
+      }).join('') + '</ul>' +
+      '<div class="report-stats">论点 ' + (report.stats.claim ? '1' : '0') + ' · 分论点 ' + report.stats.reasons + ' · 论据 ' + report.stats.evidence + ' · 未归位 ' + report.stats.unlinked + '</div>' +
+      '</div>'
+    );
+  }
+
+  function evidenceFabHTML(ws) {
+    if (!ws.mode || ui.evidenceOpen) return '';
+    return '<button type="button" class="evidence-fab" data-action="open-evidence" title="论据助手">论据助手</button>';
+  }
+
+  function evidenceById(id) {
+    return evidenceLibrary.find(function (x) { return x.id === id; }) || null;
+  }
+
+  function selectedEvidenceReasons(ws) {
+    return wsReasons(ws).filter(function (r) { return ui.evidenceSelected.indexOf(r.id) !== -1; });
+  }
+
+  function buildEvidenceHints(ws) {
+    const reasons = selectedEvidenceReasons(ws);
+    const topic = (ws.topic || '').trim();
+    const query = ui.evidenceQuery.trim();
+    return reasons.map(function (r) {
+      const base = [topic, r.text, query].filter(Boolean).join(' ');
+      const encoded = encodeURIComponent(base);
+      return {
+        claim: r.text,
+        types: [
+          '数据：找官方统计、调查或实验数据；记录样本、时间、机构。',
+          '案例：找具体事件、人物或机构案例；写清时间、经过、结果。',
+          '研究：找同行评议论文或权威报告；记录作者、年份、DOI / URL。',
+          '边界：找反例或限定条件；说明分论点在什么范围内成立。'
+        ],
+        links: [
+          { label: 'Google', url: 'https://www.google.com/search?q=' + encoded },
+          { label: 'Google Scholar', url: 'https://scholar.google.com/scholar?q=' + encoded },
+          { label: 'Bing', url: 'https://www.bing.com/search?q=' + encoded },
+          { label: '百度学术', url: 'https://xueshu.baidu.com/s?wd=' + encoded }
+        ]
+      };
+    });
+  }
+
+  function evidenceFormHTML() {
+    return (
+      '<div class="ev-form">' +
+      '<div class="ev-form-title">新增论据</div>' +
+      '<label>标题<input id="ev-title" type="text" placeholder="一句话标题" /></label>' +
+      '<label>来源 / 作者 / 机构<input id="ev-source" type="text" placeholder="必填：论文、报告、媒体或机构" /></label>' +
+      '<div class="ev-form-row"><label>年份<input id="ev-year" type="text" placeholder="2024" /></label><label>链接<input id="ev-url" type="url" placeholder="https://" /></label></div>' +
+      '<label>详细内容<textarea id="ev-detail" rows="5" placeholder="把原文、数据、研究结论完整写下来。可以长，之后在卡片上由你自己概括。"></textarea></label>' +
+      '<label>适用方向（可选）<textarea id="ev-note" rows="2" placeholder="这段证据可以用在哪些分论点？有什么边界？"></textarea></label>' +
+      '<label class="ev-verify"><input id="ev-verify" type="checkbox" /> 我已核对来源真实，并确认它和分论点相关</label>' +
+      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-save">存入我的论据库</button><button type="button" class="ev-btn" data-action="evidence-cancel-form">取消</button></div>' +
+      '<p class="ev-help">来源是必填项。助手不会替你编造论据。</p>' +
+      '</div>'
+    );
+  }
+
+  function evidenceUseHTML(ws, item) {
+    if (!item) return '';
+    return (
+      '<div class="ev-use">' +
+      '<div class="ev-use-title">用这条论据支撑分论点</div>' +
+      '<p class="ev-use-source">' + esc(item.title) + ' · ' + esc(item.source) + '</p>' +
+      '<label>用你自己的话概括（必填，最多 60 字）<textarea id="ev-use-summary" rows="3" maxlength="60" placeholder="不要复制全文。只写这张卡片要显示的一句概括。">' + esc(ui.evidenceUseSummary) + '</textarea></label>' +
+      '<div class="ev-label">放到哪些分论点下</div>' +
+      (wsReasons(ws).length
+        ? '<div class="ev-targets">' + wsReasons(ws).map(function (r, i) {
+            return '<label class="ev-check"><input type="checkbox" data-evidence-target="' + r.id + '"' + (ui.evidenceUseTargets.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论点 ' + (i + 1) + ' · ' + esc(r.text.slice(0, 28)) + '</span></label>';
+          }).join('') + '</div>'
+        : '<p class="ev-empty">还没有分论点。先在思路图里建一条。</p>') +
+      '<p class="ev-help">详细内容留在“我的论据库”；思路图卡片只放你写的概括。</p>' +
+      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use-save">加入思路图</button><button type="button" class="ev-btn" data-action="evidence-use-cancel">取消</button></div>' +
+      '</div>'
+    );
+  }
+
+  function evidenceLibraryHTML(ws) {
+    const useItem = evidenceById(ui.evidenceUseId);
+    if (useItem) return evidenceUseHTML(ws, useItem);
+    return (
+      '<div class="ev-lib-head"><span>我的论据库</span><button type="button" class="ev-btn" data-action="evidence-add-form">＋ 新增</button></div>' +
+      '<p class="ev-help">跨构思保存，和本次的“论据池”分开。用的时候要你自己概括。</p>' +
+      (ui.evidenceFormOpen ? evidenceFormHTML() : '') +
+      (evidenceLibrary.length
+        ? evidenceLibrary.map(function (item) {
+            const open = ui.evidenceDetailId === item.id;
+            return '<article class="ev-item">' +
+              '<div class="ev-item-head"><b>' + esc(item.title) + '</b><small>' + esc(item.source) + (item.year ? ' · ' + esc(item.year) : '') + '</small></div>' +
+              '<p class="ev-item-preview">' + esc(item.detail.slice(0, open ? 1400 : 110)) + (item.detail.length > (open ? 1400 : 110) ? '…' : '') + '</p>' +
+              (open && item.note ? '<p class="ev-item-note">适用方向：' + esc(item.note) + '</p>' : '') +
+              (open && item.url ? '<a class="ev-link" href="' + esc(item.url) + '" target="_blank" rel="noopener">打开来源 ↗</a>' : '') +
+              '<div class="ev-item-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use" data-id="' + item.id + '">用于分论点</button><button type="button" class="ev-btn" data-action="evidence-detail" data-id="' + item.id + '">' + (open ? '收起' : '展开') + '</button><button type="button" class="ev-btn ev-btn-danger" data-action="evidence-delete" data-id="' + item.id + '">删除</button></div>' +
+              '</article>';
+          }).join('')
+        : '<p class="ev-empty">还没有论据。可以先把检索到的真实来源录入这里。</p>')
+    );
+  }
+
+  function evidenceDrawerHTML(ws) {
+    if (!ui.evidenceOpen) return '';
+    const find = ui.evidenceTab === 'find';
+    const reasons = wsReasons(ws);
+    const hints = ui.evidenceHints || [];
+    return (
+      '<aside class="evidence-drawer" aria-label="论据助手">' +
+      '<div class="ev-head"><div><b>论据助手</b><small>真实来源 · 自己概括</small></div><button type="button" class="ev-close" data-action="close-evidence" aria-label="关闭">×</button></div>' +
+      '<div class="ev-tabs"><button type="button" class="ev-tab' + (find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="find">找论据</button><button type="button" class="ev-tab' + (!find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="library">我的论据库 <span>' + evidenceLibrary.length + '</span></button></div>' +
+      '<div class="ev-body">' +
+      (find
+        ? '<div class="ev-label">要支撑的分论点</div>' +
+          (reasons.length
+            ? '<div class="ev-claims">' + reasons.map(function (r, i) {
+                return '<label class="ev-check"><input type="checkbox" data-evidence-claim="' + r.id + '"' + (ui.evidenceSelected.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论点 ' + (i + 1) + ' · ' + esc(r.text) + '</span></label>';
+              }).join('') + '</div>'
+            : '<p class="ev-empty">先在思路图里建分论点，再来找论据。</p>') +
+          '<label class="ev-query-label">你想证明什么？<textarea id="evidence-query" rows="2" placeholder="例如：需要一项关于……的数据，或一个真实案例">' + esc(ui.evidenceQuery) + '</textarea></label>' +
+          '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-find">生成检索方向</button><button type="button" class="ev-btn" data-action="evidence-add-form">手动录入论据</button></div>' +
+          '<p class="ev-warning">助手不编造论据。它只给检索方向和记录模板；来源、年份和链接要由你核对。</p>' +
+          (hints.length
+            ? hints.map(function (h) {
+                return '<div class="ev-hint"><b>' + esc(h.claim) + '</b><ul>' + h.types.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="ev-links">' + h.links.map(function (l) { return '<a href="' + l.url + '" target="_blank" rel="noopener">' + l.label + ' ↗</a>'; }).join('') + '</div></div>';
+              }).join('')
+            : '')
+        : evidenceLibraryHTML(ws)) +
+      '</div>' +
+      '</aside>'
+    );
   }
 
   /* ---------------- 构思台 ---------------- */
@@ -392,7 +588,7 @@
       '<div><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
       '<div class="workshop-topic" title="' + esc(ws.topic || '') + '"><span>题目</span>' + esc(ws.topic || '') + '</div>' +
       '<div class="workshop-bar-right">' +
-      '<span class="workshop-count">论点 ' + wsCount(ws).claim + ' · 论证 ' + wsCount(ws).reason + ' · 论据 ' + wsCount(ws).evidence + '</span>' +
+      '<span class="workshop-count">论点 ' + wsCount(ws).claim + ' · 分论点 ' + wsCount(ws).reason + ' · 论据 ' + wsCount(ws).evidence + '</span>' +
       '<div class="history-tools" aria-label="历史操作">' +
       '<button type="button" class="tool-btn" data-action="undo" title="撤销（⌘Z）" aria-label="撤销"' + (history.length ? '' : ' disabled') + '>↶</button>' +
       '<button type="button" class="tool-btn" data-action="redo" title="重做（⇧⌘Z）" aria-label="重做"' + (future.length ? '' : ' disabled') + '>↷</button>' +
@@ -407,12 +603,16 @@
       '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
       '</div>' +
       '<div class="workshop-grid">' + boardHTML(ws) + chatHTML(ws) + '</div>' +
+      evidenceFabHTML(ws) +
+      evidenceDrawerHTML(ws) +
+      reportDockHTML() +
       selectionBarHTML(ws) +
       (ui.helpOpen ? helpModalHTML() : '')
     );
   }
 
   function selectionBarHTML(ws) {
+    if (ui.reportOpen || ui.evidenceOpen) return '';
     const node = ui.selectedNodeId ? wsNode(ws, ui.selectedNodeId) : null;
     if (!node || ui.editingNodeId) return '';
     const reasons = wsReasons(ws);
@@ -432,10 +632,13 @@
     const move = node.type === 'claim' ? '' :
       '<button type="button" class="bar-btn" data-action="node-up" data-id="' + node.id + '" title="上移">↑</button>' +
       '<button type="button" class="bar-btn" data-action="node-down" data-id="' + node.id + '" title="下移">↓</button>';
+    const evidenceBtn = node.type === 'reason'
+      ? '<button type="button" class="bar-btn bar-evidence" data-action="find-evidence" data-id="' + node.id + '">查找论据</button>'
+      : '';
     return (
       '<div class="selection-bar" role="toolbar" aria-label="选中卡片的操作">' +
       '<div class="selection-info"><span class="selection-type">' + (window.Workshop.TYPE_LABEL[node.type] || '想法') + '</span><span class="selection-text">' + esc(node.text) + '</span></div>' +
-      '<div class="selection-actions">' + makeClaim + typeSelect + parentSelect + move +
+      '<div class="selection-actions">' + makeClaim + typeSelect + parentSelect + move + evidenceBtn +
       '<button type="button" class="bar-btn bar-edit" data-action="edit-node" data-id="' + node.id + '">编辑</button>' +
       '<button type="button" class="bar-btn bar-delete" data-action="delete-node" data-id="' + node.id + '">删除</button>' +
       '<button type="button" class="bar-close" data-action="deselect" aria-label="取消选择">×</button>' +
@@ -451,7 +654,7 @@
       '<div class="export-head"><div><b>怎么摆这张图</b><small>点选、拖动、双击，就够了</small></div><button type="button" class="modal-close" data-action="close-help">×</button></div>' +
       '<ul class="help-list">' +
       '<li><b>点卡片</b>：选中它，页面底部出现操作条，可以改类型、挂论据、编辑、删除。</li>' +
-      '<li><b>拖左侧把手</b>：把想法拖进论证、把论据拖到某条论证下面。拖到目标上会高亮。</li>' +
+      '<li><b>拖左侧把手</b>：把想法拖进分论点、把论据拖到某条分论点下面。拖到目标上会高亮。</li>' +
       '<li><b>双击卡片</b>：直接在卡片里改文字；Esc 取消，⌘/Ctrl + Enter 保存。</li>' +
       '<li><b>拖不动时</b>：用操作条里的“类型 / 挂到”下拉框，效果一样。</li>' +
       '<li><b>撤销</b>：⌘Z / Ctrl+Z；重做：⇧⌘Z / Ctrl+Shift+Z。</li>' +
@@ -511,11 +714,11 @@
             '</div>'
           );
         }).join('')
-      : '<div class="branch-empty">还没有论证。在右边继续聊，或把“想法池”里的卡片拖到这里。</div>';
+      : '<div class="branch-empty">还没有分论点。在右边继续聊，或把“想法池”里的卡片拖到这里。</div>';
 
     return (
       '<section class="board-panel">' +
-      '<div class="board-head"><div><b>思路图</b></div><span class="board-tip">' + (claim ? '论点已就位' : '先找一句中心论点') + '</span></div>' +
+      '<div class="board-head"><div><b>思路图</b></div><span class="board-tip">' + (claim ? '箭头 = 支撑方向' : '先找一句中心论点') + '</span></div>' +
       '<div class="mindmap-scroll">' +
       '<div class="mindmap-canvas">' +
       '<svg class="board-links" aria-hidden="true"></svg>' +
@@ -549,12 +752,13 @@
       ? '<span class="node-suggested">AI 觉得像' + (window.Workshop.TYPE_LABEL[node.suggestedType] || '想法') + '</span>'
       : '';
     const parentLabel = node.type === 'evidence' && parent
-      ? '<span class="node-parent">支撑：论证 ' + (wsReasons(ws).findIndex(function (r) { return r.id === parent.id; }) + 1) + '</span>'
+      ? '<span class="node-parent">支撑：分论点 ' + (wsReasons(ws).findIndex(function (r) { return r.id === parent.id; }) + 1) + '</span>'
       : '';
     const content = editing
       ? '<textarea id="node-edit" class="node-edit" data-id="' + node.id + '" rows="2">' + esc(node.text) + '</textarea>' +
         '<div class="edit-hint">⌘/Ctrl + Enter 保存 · Esc 取消 · 点外面也会保存</div>'
-      : '<p class="node-text">' + esc(node.text) + '</p>';
+      : '<p class="node-text">' + esc(node.text) + '</p>' +
+        (node.type === 'evidence' && node.source ? '<div class="node-source" title="' + esc(node.source) + '">来源：' + esc(node.source) + '</div>' : '');
     return (
       '<article class="node-card type-' + node.type + (selected ? ' is-selected' : '') + (editing ? ' is-editing' : '') + '" tabindex="0" data-node-id="' + node.id + '" aria-label="' + esc(typeLabel + '：' + node.text) + '">' +
       '<span class="drag-handle" data-drag-handle="true" title="拖动卡片" aria-label="拖动卡片">⠿</span>' +
@@ -604,7 +808,7 @@
         return '<li class="issue-' + issue.level + '">' + esc(issue.text) + '</li>';
       }).join('') +
       '</ul>' +
-      '<div class="report-stats">论点 ' + (report.stats.claim ? '1' : '0') + ' · 论证 ' + report.stats.reasons + ' · 论据 ' + report.stats.evidence + ' · 未归位 ' + report.stats.unlinked + '</div>' +
+      '<div class="report-stats">论点 ' + (report.stats.claim ? '1' : '0') + ' · 分论点 ' + report.stats.reasons + ' · 论据 ' + report.stats.evidence + ' · 未归位 ' + report.stats.unlinked + '</div>' +
       '</div>'
     );
   }
@@ -812,7 +1016,7 @@
     ws.thesis = text;
     ui.selectedNodeId = claim.id;
     ui.candidate = null;
-    addChat(ws, 'ai', '已采用为中心论点。现在把论证拖到它下面，或者继续在右边补理由。');
+    addChat(ws, 'ai', '已采用为中心论点。现在把分论点拖到它下面，或者继续在右边补理由。');
     markDirty(ws);
     save();
     ui.scrollChat = true;
@@ -839,9 +1043,11 @@
     pushHistory();
     const report = window.Workshop.check(ws);
     ws.lastCheckAt = Date.now();
-    addChat(ws, 'ai', '结构体检完成：' + report.grade + '。下面是具体问题。', report);
+    ui.report = report;
+    ui.reportOpen = true;
+    ui.evidenceOpen = false;
+    ui.selectedNodeId = null;
     save();
-    ui.scrollReport = true;
     render();
   }
 
@@ -855,8 +1061,6 @@
     ui.exportText = (topic ? '题目：' + topic + '\n\n' : '') + '议论文构思提纲\n\n' + window.Workshop.exportOutline(ws);
     ui.showExport = true;
     render();
-    const area = document.getElementById('export-text');
-    if (area) area.focus();
   }
 
   function closeExport() {
@@ -864,13 +1068,56 @@
     render();
   }
 
+  function outlineSheetHTML(ws) {
+    const claim = wsClaim(ws);
+    const reasons = wsReasons(ws);
+    const evidence = wsEvidence(ws);
+    const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
+    const others = ws.nodes.filter(function (n) { return n.type === 'other'; });
+    const report = window.Workshop.check(ws);
+    const topic = (ws.topic || '').trim() || '未命名题目';
+    let sectionNo = 0;
+    const nextNo = function () { sectionNo += 1; return String(sectionNo).padStart(2, '0'); };
+    const claimNo = nextNo();
+    const subNo = nextNo();
+    const counterNo = counters.length ? nextNo() : '';
+    const otherNo = others.length ? nextNo() : '';
+    const reportNo = nextNo();
+    const evidenceHTML = function (e) {
+      return '<div class="outline-evidence">' +
+        '<p class="outline-evidence-sum">' + esc(e.text) + '</p>' +
+        (e.full && e.full !== e.text ? '<p class="outline-detail">' + esc(e.full) + '</p>' : '') +
+        (e.source ? '<p class="outline-source">来源：' + esc(e.source) + (e.year ? ' · ' + esc(e.year) : '') + (e.url ? '<br>' + esc(e.url) : '') + '</p>' : '') +
+        '</div>';
+    };
+    return (
+      '<article class="outline-sheet">' +
+      '<header class="outline-sheet-head"><div class="outline-kicker">ARGUMENT OUTLINE / 议论文构思提纲</div><h1>' + esc(topic) + '</h1><p>中心论点 · 分论点 · 论据</p></header>' +
+      '<section class="outline-sec"><span class="outline-no">' + claimNo + '</span><h2>中心论点</h2><p class="outline-claim">' + (claim ? esc(claim.text) : '（还没有中心论点）') + '</p></section>' +
+      '<section class="outline-sec"><span class="outline-no">' + subNo + '</span><h2>分论点</h2>' +
+      (reasons.length ? reasons.map(function (r, i) {
+        const children = evidence.filter(function (e) { return e.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
+        return '<div class="outline-sub"><h3>分论点 ' + (i + 1) + '　' + esc(r.text) + '</h3>' +
+          (children.length ? children.map(evidenceHTML).join('') : '<p class="outline-empty">（待补论据）</p>') +
+          '</div>';
+      }).join('') : '<p class="outline-empty">（还没有分论点）</p>') +
+      '</section>' +
+      (counters.length ? '<section class="outline-sec"><span class="outline-no">' + counterNo + '</span><h2>质疑 / 反方</h2>' + counters.map(function (c) { return '<p class="outline-line">· ' + esc(c.text) + '</p>'; }).join('') + '</section>' : '') +
+      (others.length ? '<section class="outline-sec"><span class="outline-no">' + otherNo + '</span><h2>想法池</h2>' + others.map(function (o) { return '<p class="outline-line">· ' + esc(o.text) + '</p>'; }).join('') + '</section>' : '') +
+      '<section class="outline-sec"><span class="outline-no">' + reportNo + '</span><h2>结构体检</h2><p class="outline-score">' + esc(report.grade) + ' · ' + report.score + ' / 100</p><ul class="outline-issues">' + report.issues.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul></section>' +
+      '<footer class="outline-foot">议论文构思台 · ' + new Date().toLocaleDateString('zh-CN') + '</footer>' +
+      '</article>'
+    );
+  }
+
   function exportModalHTML() {
+    const ws = ensureWorkshop();
     return (
       '<div class="modal-backdrop" data-action="close-export">' +
-      '<div class="export-modal" role="dialog" aria-modal="true" aria-label="写作提纲">' +
-      '<div class="export-head"><div><b>写作提纲</b><small>可以继续改，再复制到作文纸上扩写</small></div><button type="button" class="modal-close" data-action="close-export">×</button></div>' +
-      '<textarea id="export-text" class="export-text">' + esc(ui.exportText) + '</textarea>' +
-      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="copy-export">复制提纲</button><button type="button" class="btn btn-ghost" data-action="download-export">下载 .md</button><button type="button" class="btn btn-ghost" data-action="close-export">关闭</button></div>' +
+      '<div class="export-modal export-modal--paper" role="dialog" aria-modal="true" aria-label="写作提纲">' +
+      '<div class="export-head"><div><b>写作提纲</b><small>在打印对话框里选择“存储为 PDF”</small></div><button type="button" class="modal-close" data-action="close-export">×</button></div>' +
+      '<div class="outline-preview">' + outlineSheetHTML(ws) + '</div>' +
+      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="print-outline">打印 / 存为 PDF</button><button type="button" class="btn btn-ghost" data-action="copy-export">复制文字</button><button type="button" class="btn btn-ghost" data-action="download-export">下载 .md</button><button type="button" class="btn btn-ghost" data-action="close-export">关闭</button></div>' +
       '</div>' +
       '</div>'
     );
@@ -881,10 +1128,10 @@
     const ws = ensureWorkshop();
     const c = ws.mode ? wsCount(ws) : { claim: 0, reason: 0, evidence: 0 };
     const total = ws.mode ? (c.claim + c.reason + c.evidence + c.counter + c.other) : 0;
-    const flow = ['选方式', '说想法', '自动归类', '收论点', '搭论证', '检查 / 导出'];
+    const flow = ['选方式', '说想法', '自动归类', '收论点', '搭分论点', '检查 / 导出'];
     return (
       '<div class="admin-head"><div class="admin-kicker">管理员模式 · 只读总览</div><h2 class="level-tag">构思台框架</h2>' +
-      '<p class="admin-lede">一个不绑定题目的议论文构思台：把零散想法收成中心论点、论证和论据，再检查、导出。</p>' +
+      '<p class="admin-lede">一个不绑定题目的议论文构思台：把零散想法收成中心论点、分论点和论据，再检查、导出。</p>' +
       '<p class="admin-topic">' + (ws.topic ? '当前题目：' + esc(ws.topic) : '当前题目：未填写') + '</p></div>' +
       '<div class="admin-stats">' +
       '<div><b>2</b><span>起步方式</span></div>' +
@@ -898,7 +1145,7 @@
       '<div class="admin-grid">' +
       '<section class="admin-card"><h3>两种起步方式</h3>' +
       COURSE.modes.map(function (m) { return '<p><b>' + m.tag + ' · ' + m.name + '</b><br>' + m.desc + '</p>'; }).join('') +
-      '<p class="admin-muted">两条路最后都落到同一张图：中心论点 → 论证 → 论据。</p></section>' +
+      '<p class="admin-muted">两条路最后都落到同一张图：中心论点 → 分论点 → 论据。</p></section>' +
       '<section class="admin-card"><h3>不绑定题目</h3>' +
       '<p>没有预设材料。任何议论文题目都可以用同一套结构：先写判断，再补理由和证据。</p>' +
       '<p class="admin-muted">没有关卡，没有固定页数，只有一张可以改的图。</p></section>' +
@@ -912,8 +1159,9 @@
       '<li>点卡片选中，操作条按需出现；卡片不堆按钮。</li>' +
       '<li>拖把手移动，落点高亮；不拖拽也能用“类型 / 挂到”完成。</li>' +
       '<li>双击就地编辑，⌘Z 撤销，误操作可回退。</li>' +
-      '<li>论点—论证—论据横向展开，SVG 曲线减少歧义。</li>' +
+      '<li>论点—分论点—论据横向展开，SVG 曲线减少歧义。</li>' +
       '<li>日间 / 夜间双主题，内置书宋，正文 13–14px。</li>' +
+      '<li>结构报告从两栏底部弹出；论据库跨构思保存，取用需自己概括。</li>' +
       '</ul></section>' +
       '</div>' +
       '<section class="admin-section"><div class="admin-section-head"><h3>卡片类型</h3><small>自动归类后可以手动改</small></div>' +
@@ -921,7 +1169,7 @@
       COURSE.types.map(function (t) { return '<tr><td>' + t.label + '</td><td>' + t.desc + '</td></tr>'; }).join('') +
       '</tbody></table></div></section>' +
       '<section class="admin-section"><div class="admin-section-head"><h3>导出提纲包含什么</h3><small>学生最后拿走的东西</small></div>' +
-      '<div class="admin-card"><ul><li>中心论点</li><li>论证链（每条论证下面挂论据）</li><li>质疑 / 反方</li><li>还没归类的想法</li><li>一句话逻辑链</li><li>结构体检结果</li></ul></div></section>' +
+      '<div class="admin-card"><ul><li>中心论点</li><li>分论点链（每条分论点下面挂论据）</li><li>质疑 / 反方</li><li>还没归类的想法</li><li>一句话逻辑链</li><li>结构体检结果</li></ul></div></section>' +
       '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button>' + (ws.mode ? '<span class="admin-muted">当前已有一次构思，打开会接着上次继续。</span>' : '') + '</div>'
     );
   }
@@ -1000,9 +1248,9 @@
     });
     if (!zone) return;
     const labels = {
-      attach: '挂到这条论证',
+      attach: '挂到这条分论点',
       claim: '设为中心论点',
-      reason: '放到论证链',
+      reason: '放到分论点链',
       evidence: '放回论据池',
       counter: '放到质疑区',
       other: '放到想法池'
@@ -1074,6 +1322,178 @@
       render();
       return;
     }
+    if (action === 'close-report') {
+      ui.reportOpen = false;
+      ui.report = null;
+      render();
+      return;
+    }
+    if (action === 'open-evidence') {
+      const selected = ui.selectedNodeId ? wsNode(ensureWorkshop(), ui.selectedNodeId) : null;
+      if (selected && selected.type === 'reason' && ui.evidenceSelected.indexOf(selected.id) === -1) {
+        ui.evidenceSelected = [selected.id];
+      }
+      ui.evidenceOpen = true;
+      ui.evidenceTab = 'find';
+      render();
+      return;
+    }
+    if (action === 'find-evidence') {
+      const id = el.dataset.id;
+      ui.selectedNodeId = id;
+      ui.evidenceSelected = [id];
+      ui.evidenceOpen = true;
+      ui.evidenceTab = 'find';
+      ui.evidenceHints = null;
+      render();
+      return;
+    }
+    if (action === 'close-evidence') {
+      ui.evidenceOpen = false;
+      ui.evidenceUseId = null;
+      ui.evidenceDetailId = null;
+      render();
+      return;
+    }
+    if (action === 'evidence-tab') {
+      ui.evidenceTab = el.dataset.tab;
+      ui.evidenceUseId = null;
+      render();
+      return;
+    }
+    if (action === 'evidence-find') {
+      const reasons = selectedEvidenceReasons(ensureWorkshop());
+      if (!reasons.length) {
+        toast('先勾选至少一个分论点，再找论据。');
+        return;
+      }
+      const input = document.getElementById('evidence-query');
+      if (input) ui.evidenceQuery = input.value;
+      ui.evidenceHints = buildEvidenceHints(ensureWorkshop());
+      render();
+      return;
+    }
+    if (action === 'evidence-add-form') {
+      ui.evidenceOpen = true;
+      ui.evidenceTab = 'library';
+      ui.evidenceFormOpen = true;
+      ui.evidenceUseId = null;
+      render();
+      return;
+    }
+    if (action === 'evidence-cancel-form') {
+      ui.evidenceFormOpen = false;
+      render();
+      return;
+    }
+    if (action === 'evidence-save') {
+      const title = (document.getElementById('ev-title')?.value || '').trim();
+      const source = (document.getElementById('ev-source')?.value || '').trim();
+      const detail = (document.getElementById('ev-detail')?.value || '').trim();
+      if (!title || !source || !detail) {
+        toast('标题、来源和详细内容都要填。');
+        return;
+      }
+      if (!document.getElementById('ev-verify')?.checked) {
+        toast('请先核对来源真实、切题。');
+        return;
+      }
+      evidenceLibrary.unshift({
+        id: wsId('ev'),
+        title: title,
+        source: source,
+        url: (document.getElementById('ev-url')?.value || '').trim(),
+        year: (document.getElementById('ev-year')?.value || '').trim(),
+        detail: detail,
+        note: (document.getElementById('ev-note')?.value || '').trim(),
+        verified: true,
+        createdAt: Date.now()
+      });
+      saveEvidenceLibrary();
+      ui.evidenceFormOpen = false;
+      render();
+      toast('已存入我的论据库。');
+      return;
+    }
+    if (action === 'evidence-use') {
+      const item = evidenceById(el.dataset.id);
+      if (!item) return;
+      ui.evidenceUseId = item.id;
+      ui.evidenceUseSummary = '';
+      ui.evidenceUseTargets = ui.evidenceSelected.slice();
+      render();
+      return;
+    }
+    if (action === 'evidence-use-cancel') {
+      ui.evidenceUseId = null;
+      ui.evidenceUseSummary = '';
+      ui.evidenceUseTargets = [];
+      render();
+      return;
+    }
+    if (action === 'evidence-use-save') {
+      const item = evidenceById(ui.evidenceUseId);
+      const summary = (document.getElementById('ev-use-summary')?.value || '').trim();
+      const targets = Array.prototype.slice.call(document.querySelectorAll('[data-evidence-target]:checked')).map(function (x) { return x.dataset.evidenceTarget; });
+      if (!item) return;
+      if (!summary) {
+        toast('先用你自己的话写一句概括。');
+        return;
+      }
+      if (summary.length > 60) {
+        toast('概括控制在 60 字以内。');
+        return;
+      }
+      if (!targets.length) {
+        toast('至少选择一个分论点。');
+        return;
+      }
+      const ws = ensureWorkshop();
+      pushHistory();
+      targets.forEach(function (parentId) {
+        ws.nodes.push({
+          id: wsId('n'),
+          text: summary,
+          full: item.detail,
+          source: item.source,
+          url: item.url,
+          year: item.year,
+          libraryId: item.id,
+          type: 'evidence',
+          suggestedType: 'evidence',
+          parentId: parentId,
+          order: wsOrder(ws, 'evidence', parentId),
+          createdAt: Date.now()
+        });
+      });
+      markDirty(ws);
+      addChat(ws, 'ai', '已从我的论据库加入 ' + targets.length + ' 条论据。卡片上是你的概括，详细内容留在论据库。');
+      ui.evidenceUseId = null;
+      ui.evidenceUseSummary = '';
+      ui.evidenceUseTargets = [];
+      ui.evidenceSelected = targets;
+      ui.evidenceOpen = false;
+      save();
+      render();
+      toast('论据已加入思路图。');
+      return;
+    }
+    if (action === 'evidence-delete') {
+      const item = evidenceById(el.dataset.id);
+      if (!item || !confirm('从我的论据库删除这条论据？')) return;
+      evidenceLibrary = evidenceLibrary.filter(function (x) { return x.id !== item.id; });
+      saveEvidenceLibrary();
+      if (ui.evidenceDetailId === item.id) ui.evidenceDetailId = null;
+      if (ui.evidenceUseId === item.id) ui.evidenceUseId = null;
+      render();
+      toast('已从论据库删除。');
+      return;
+    }
+    if (action === 'evidence-detail') {
+      ui.evidenceDetailId = ui.evidenceDetailId === el.dataset.id ? null : el.dataset.id;
+      render();
+      return;
+    }
     if (action === 'workshop-mode') { initWorkshop(el.dataset.mode); return; }
     if (action === 'workshop-reset') {
       if (!confirm('重选方式会清空当前聊天和思路图，确定吗？')) return;
@@ -1084,6 +1504,8 @@
       ui.selectedNodeId = null;
       ui.chatDraft = '';
       ui.showExport = false;
+      ui.reportOpen = false;
+      ui.report = null;
       history = [];
       future = [];
       save();
@@ -1098,6 +1520,8 @@
       ui.selectedNodeId = null;
       ui.chatDraft = '';
       ui.showExport = false;
+      ui.reportOpen = false;
+      ui.report = null;
       history = [];
       future = [];
       save();
@@ -1125,28 +1549,21 @@
       return;
     }
     if (action === 'copy-export') {
-      const area = document.getElementById('export-text');
-      if (!area) return;
-      ui.exportText = area.value;
+      ui.exportText = ((ensureWorkshop().topic || '').trim() ? '题目：' + ensureWorkshop().topic.trim() + '\n\n' : '') + '议论文构思提纲\n\n' + window.Workshop.exportOutline(ensureWorkshop());
       const done = function () { toast('提纲已复制。'); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(area.value).then(done).catch(function () {
-          area.select();
-          document.execCommand('copy');
-          done();
-        });
+        navigator.clipboard.writeText(ui.exportText).then(done).catch(function () { toast('复制失败，请重试。'); });
       } else {
-        area.select();
-        document.execCommand('copy');
-        done();
+        toast('复制失败，请重试。');
       }
       return;
     }
+    if (action === 'print-outline') {
+      window.print();
+      return;
+    }
     if (action === 'download-export') {
-      const area = document.getElementById('export-text');
-      if (!area) return;
-      ui.exportText = area.value;
-      const blob = new Blob([area.value], { type: 'text/markdown;charset=utf-8' });
+      const blob = new Blob([ui.exportText], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = '构思提纲-' + new Date().toISOString().slice(0, 10) + '.md';
@@ -1181,7 +1598,22 @@
   });
 
   document.addEventListener('change', function (e) {
-    const el = e.target.closest('[data-action]');
+    const target = e.target;
+    if (target.dataset.evidenceClaim) {
+      const id = target.dataset.evidenceClaim;
+      const index = ui.evidenceSelected.indexOf(id);
+      if (target.checked && index === -1) ui.evidenceSelected.push(id);
+      if (!target.checked && index !== -1) ui.evidenceSelected.splice(index, 1);
+      return;
+    }
+    if (target.dataset.evidenceTarget) {
+      const id = target.dataset.evidenceTarget;
+      const index = ui.evidenceUseTargets.indexOf(id);
+      if (target.checked && index === -1) ui.evidenceUseTargets.push(id);
+      if (!target.checked && index !== -1) ui.evidenceUseTargets.splice(index, 1);
+      return;
+    }
+    const el = target.closest('[data-action]');
     if (!el) return;
     if (el.dataset.action === 'set-type') setNodeType(el.dataset.id, el.value);
     else if (el.dataset.action === 'set-parent') setNodeParent(el.dataset.id, el.value);
@@ -1189,6 +1621,14 @@
 
   document.addEventListener('input', function (e) {
     if (!e.target) return;
+    if (e.target.id === 'evidence-query') {
+      ui.evidenceQuery = e.target.value;
+      return;
+    }
+    if (e.target.id === 'ev-use-summary') {
+      ui.evidenceUseSummary = e.target.value;
+      return;
+    }
     if (e.target.id === 'topic-input') {
       const ws = ensureWorkshop();
       ws.topic = e.target.value;
@@ -1366,6 +1806,7 @@
     resizeTimer = setTimeout(function () {
       drawLinks();
       positionSelectionBar();
+      positionReportDock();
     }, 120);
   });
   window.addEventListener('hashchange', route);

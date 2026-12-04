@@ -35,7 +35,7 @@ NN/g 的拖拽设计指南指出：拖拽必须让人看出“什么可以抓”
 
 - 卡片左侧增加**拖拽把手**（`⠿`），只有把手会启动拖拽，避免误拖整张卡片。
 - 拖起后生成一个跟随指针的**浮层卡片**，原卡片淡出。
-- 落点区域高亮并显示文字标签，例如“挂到这条论证”“放到论证链”“放回论据池”。
+- 落点区域高亮并显示文字标签，例如“挂到这条分论点”“放到分论点链”“放回论据池”。
 - 拖到页面上下边缘时自动滚动。
 - 拖拽使用 Pointer Events + `setPointerCapture`，不再依赖 HTML5 Drag & Drop。
 - **单指针替代**：操作条里的“类型 / 挂到”下拉框可以完成同样的移动和挂载，不需要拖拽。
@@ -47,16 +47,16 @@ NN/g 的拖拽设计指南指出：拖拽必须让人看出“什么可以抓”
 Purchase 对图布局审美的研究发现，边的交叉和弯折会显著影响理解；后续研究也把“减少交叉”列为最重要的审美指标之一。对论证图来说，最稳定的读法是横向展开：
 
 ```
-中心论点 ── 论证 1 ── 论据
-         └ 论证 2 ── 论据
+中心论点 ── 分论点 1 ── 论据
+         └ 分论点 2 ── 论据
 ```
 
 对应改造：
 
-- 不做自由画布，不做力导向乱飞；固定为**横向树**：论点在最左、论证居中、论据向右展开。
-- 论证编号（论证 1、论证 2）明确阅读顺序。
-- 用 SVG 曲线画论点右边缘到论证左边缘、论证右边缘到论据左边缘的连线。
-- 论据紧贴对应论证的右侧，减少“这条论据到底支撑谁”的歧义。
+- 不做自由画布，不做力导向乱飞；固定为**横向树**：论点在最左、分论点居中、论据向右展开。
+- 分论点编号（分论点 1、分论点 2）明确阅读顺序。
+- 用 SVG 曲线画论据到分论点、分论点到中心论点的支撑箭头；箭头指向被支撑的一方。
+- 论据紧贴对应分论点的右侧，减少“这条论据到底支撑谁”的歧义。
 - 每次布局变化后重绘连线，窗口尺寸变化时也会重绘；手机端自动改为纵向树，避免左右滑动。
 
 参考：
@@ -80,6 +80,8 @@ WCAG 2.2 的 2.5.7 要求：所有通过拖拽完成的功能，都能用**不�
 - [WCAG 2.5.7 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
 - [WCAG 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 - [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
+- Toulmin, *The Uses of Argument* (1958) — claim / grounds / warrant / backing / rebuttal。
+- van Gelder, *Teaching Critical Thinking: Some Lessons From Cognitive Science* (2005) — argument mapping。
 - [Apple HIG, Typography](https://developer.apple.com/design/human-interface-guidelines/typography)
 
 ### 2.5 渐进披露：卡片保持干净，操作按需出现
@@ -121,14 +123,16 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 
 参考：
 
+- Toulmin, *The Uses of Argument* (1958) — claim / grounds / warrant / backing / rebuttal。
+- van Gelder, *Teaching Critical Thinking: Some Lessons From Cognitive Science* (2005) — argument mapping。
 - [Apple HIG, Typography](https://developer.apple.com/design/human-interface-guidelines/typography)
 - [Apple HIG, Color](https://developer.apple.com/design/human-interface-guidelines/color)
 
 ### 2.8 通用入口：不绑定题目
 
-原来的首页有作文材料、四步进度条和功能说明，信息量把“开始写”压到了后面。现在：
+原来的首页有固定作文材料、四步进度条和功能说明，信息量把“开始写”压到了后面。现在：
 
-- 删除作文题目和材料卡；任何议论文题目都可以直接用。
+- 删除固定作文题目和材料卡；首页要求先输入这一次的作文题目，任何议论文题目都可以用。
 - 删除步骤条；页面只保留“选一种开始方式 → 左图右聊 → 检查/导出”。
 - 删除首页功能行和长说明；操作提示收进右上角 `?`。
 - 首页先要求输入作文题目，再选起步方式；题目跟着这一次构思保存，显示在工作区顶部，并写入导出提纲。
@@ -136,7 +140,57 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 
 这样做不是为了少而少，而是把认知资源留给“判断—理由—证据”本身。
 
+### 2.9 卡片先概括，不直接贴原话
+
+长句直接放进小方框会破坏图的节奏。现在每张卡片先做一次本地抽取式概括：
+
+- 去掉“我认为 / 因为 / 比如”等开头；
+- 论点取判断句；
+- 分论点优先取“原因 → 结果”；
+- 论据优先保留数字、调查和结果；
+- 卡片控制在 28–34 字；原话留在聊天记录，详情留在论据库。
+
+这是本地规则，不是大模型摘要；误判时可以双击卡片改。
+
+### 2.10 找茬报告从底部弹出
+
+结构体检不再写进“构思助手”的聊天流，而是在两张面板底部弹出一条玻璃报告，包含分数、等级、问题和统计。这样聊天只负责对话，报告负责诊断，两个区域各司其职。
+
+### 2.11 论据助手与我的论据库
+
+静态网页没有联网检索和真实大模型，**不能可靠地生成“真实论据”**。所以这里不编造来源，而是把流程做扎实：
+
+- 选中一条或多条分论点，论据助手给出检索方向和记录模板（数据 / 案例 / 研究 / 边界）。
+- 提供 Google、Google Scholar、Bing、百度学术检索入口。
+- 学生必须把真实来源、年份、链接和详细内容录入“我的论据库”，并勾选“已核对来源真实、切题”。
+- 从库里取用时，学生必须自己写 60 字以内的概括，再选择一个或多个分论点；AI 不代写概括。
+- “我的论据库”跨构思保存在 `localStorage`，和本次的“论据池”分开。
+- 结构检查会读取详细内容和来源，检查论据与分论点的关键词重合度，以及来源是否缺失。
+
+这牺牲了“自动给论据”的速度，但避免了最危险的情况：学生拿到一条看起来很像真的、实际上无法核对的假论据。
+
+### 2.12 导出 PDF
+
+提纲先在屏幕里排成 A4 纸张，再调用浏览器打印：
+
+- 题目、中心论点、分论点链、论据概括 + 详述 + 来源、结构体检；
+- 打印样式使用书宋、A4 页边距和分页控制；
+- 在打印对话框选择“存储为 PDF”即可；
+- 同时保留复制文字和下载 `.md`。
+
+### 2.13 论证过程用箭头，而不是一个卡片单元
+
+Toulmin 论证模型把论证拆成 claim（主张）、grounds（依据）、warrant（保证）、backing（支持）、rebuttal（反驳）。其中“论证”是依据走向主张的过程，不是一个和“论据”并列的方块。
+
+对应改造：
+
+- 卡片类型改为“中心论点 / 分论点 / 论据 / 质疑 / 想法”；
+- 论据 → 分论点、分论点 → 中心论点用箭头表示支撑方向；
+- 分论点内部不再放一个叫“论证”的子卡片；
+- 结构检查看的是“论据是否支撑分论点”，而不是“有没有一个论证方块”。
+
 ## 3. 改造清单
+
 
 | 原问题 | 研究依据 | 现在的做法 |
 |---|---|---|
@@ -149,11 +203,15 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 | 改字要切换编辑模式 | 直接操作 | 双击就地编辑，失焦保存，Esc 取消 |
 | 长文阅读累 | 书籍字体、阅读字号 | 内置书宋 + 正文 13–14px + 1.7–1.9 行距 |
 | 只有一种明暗 | 双主题、系统偏好 | 日间 / 夜间玻璃主题，右上角切换并记住 |
-| 绑定一个作文题 | 通用性 | 删除题目、材料卡、步骤条，任何议论文都能用 |
+| 绑定一个作文题 | 通用性 | 首页先输入本次题目；无固定材料、无步骤条 |
+| 长句直接塞进卡片 | 信息层级 | 卡片只放抽取式概括，原话留在聊天 |
+| 找茬写进聊天 | 分区 | 底部报告 dock，分数和问题都在那里 |
+| 论据不可核对 | 真实性 | 论据助手只给检索方向；论据库强制来源与人工概括 |
+| 论证被当成方块 | Toulmin / argument mapping | 类型改为分论点；论据 → 分论点 → 中心论点用箭头 |
 
 ## 4. 代码入口
 
-- `assets/app.js`：`selectionBarHTML`、`startEdit/saveEdit`、`drawLinks`、`positionSelectionBar`、`animateCardPositions`、`themeButtonHTML/applyTheme`、Pointer Events 拖拽、`pushHistory/undo/redo`。
+- `assets/app.js`：`selectionBarHTML`、`startEdit/saveEdit`、`drawLinks`、`positionSelectionBar`、`animateCardPositions`、`themeButtonHTML/applyTheme`、`reportDockHTML`、`evidenceDrawerHTML`、`outlineSheetHTML`、Pointer Events 拖拽、`pushHistory/undo/redo`。
 - `assets/style.css`：`.mindmap-*`、`.selection-bar`、`.drag-handle`、`.drag-ghost`、`.is-drop`、`.board-links`、`[data-theme]`。
 - `assets/workshop.js`：卡片分类、结构检查、导出提纲，不涉及拖拽。
 
@@ -163,7 +221,7 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 2. 多选卡片批量归类。
 3. 用 Web Animations 做“卡片归位”动画，强化对象恒常性。
 4. 为读屏用户提供结构树视图（当前只有键盘 + 操作条替代）。
-5. 接真实大模型后，让 AI 直接建议“把这张论据挂到论证 2”，并给出一键应用。
+5. 接真实大模型后，让 AI 直接建议“把这张论据挂到分论点 2”，并给出一键应用。
 
 ## 6. 参考
 
@@ -175,4 +233,6 @@ Apple Human Interface Guidelines 强调内容优先、层次清晰、深度克�
 - [WCAG 2.5.7 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)
 - [WCAG 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 - [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
+- Toulmin, *The Uses of Argument* (1958) — claim / grounds / warrant / backing / rebuttal。
+- van Gelder, *Teaching Critical Thinking: Some Lessons From Cognitive Science* (2005) — argument mapping。
 - [Apple HIG, Typography](https://developer.apple.com/design/human-interface-guidelines/typography)
