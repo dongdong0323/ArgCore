@@ -773,8 +773,8 @@
   /* ---------------- 聊天 ---------------- */
   function chatHTML(ws) {
     const chips = ws.mode === 'thesis-first'
-      ? ['我认为……', '因为……', '比如……', '有人可能会说……']
-      : ['我觉得……', '问题在于……', '比如说……', '但是……'];
+      ? ['我认为……', '因为……', '比如……', '有人可能会说……', '帮我想想']
+      : ['我觉得……', '问题在于……', '比如说……', '但是……', '帮我想想'];
     return (
       '<aside class="chat-panel">' +
       '<div class="chat-head"><div><b>构思助手</b><small>本地演示</small></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
@@ -828,6 +828,35 @@
     ws.messages.push({ id: wsId('m'), role: role, text: text, report: report || null });
   }
 
+  function isHelpRequest(text) {
+    return /(帮我想|帮我|想不出|没想法|不知道(写|怎么|该)|给点(提示|方向)|提示一下|怎么(写|开头|搭|论证)|接下来(写|做)|你能|可以帮|有什么(角度|方向)|聊聊|说说看)/.test(text) && text.length < 60;
+  }
+
+  function helpReply(ws) {
+    const claim = wsClaim(ws);
+    const reasons = wsReasons(ws);
+    const evidence = wsEvidence(ws);
+    const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
+    const topic = ws.topic ? '「' + ws.topic + '」' : '这个题目';
+    if (!claim) {
+      const ideas = ws.nodes.filter(function (n) { return n.type === 'other'; });
+      if (ideas.length) {
+        return '你已经有 ' + ideas.length + ' 条想法。先别急着收；从里面挑一条最像判断的，改写成“我认为……”。如果都不像，就围绕' + topic + '想三个方向：支持、反对、有条件地支持。你更接近哪一种？';
+      }
+      return '可以。先不急着写完整。围绕' + topic + '，先选一个方向：① 支持：它确实带来了什么好处；② 反对：它的问题出在哪里；③ 有条件：关键在什么边界。你更接近哪一种？直接说“我倾向于……”。';
+    }
+    if (!reasons.length) {
+      return '你的判断是「' + claim.text + '」。先想三个“为什么”：对个人、对关系、对长期规则分别有什么影响？选一条说下去。';
+    }
+    if (!evidence.length) {
+      return '现在最缺的是论据。点右侧蓝色“论据助手”，或者直接说一个例子、数据、研究。';
+    }
+    if (!counters.length) {
+      return '分论点已经有几条了。试着补一句反方：“有人可能会说……”，再回应它。';
+    }
+    return '结构已经比较完整。看看分论点之间是否重复，或者把最弱的一条换成更具体的判断。需要的话，点“检查结构 / 找茬”。';
+  }
+
   function sendChat() {
     const ws = ensureWorkshop();
     if (!ws.mode) return;
@@ -838,6 +867,19 @@
       return;
     }
     pushHistory();
+    if (isHelpRequest(text)) {
+      addChat(ws, 'user', text);
+      addChat(ws, 'ai', helpReply(ws));
+      ui.candidate = null;
+      ui.chatDraft = '';
+      if (input) input.value = '';
+      save();
+      ui.scrollChat = true;
+      render();
+      const nextHelp = document.getElementById('chat-input');
+      if (nextHelp) nextHelp.focus();
+      return;
+    }
     const claim = wsClaim(ws);
     const type = window.Workshop.classify(text);
     const nodeText = window.Workshop.summarize(text, type);
