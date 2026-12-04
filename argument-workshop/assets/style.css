@@ -2320,3 +2320,35 @@ html[data-theme="light"] #app {
   .branch-reason { flex: 0 0 auto; width: 100%; }
   .branch-evidence { flex: 0 0 auto; width: 100%; }
 }
+
+/* 双栏等高：思路图更宽，构思助手同高 */
+@media (min-width: 1008px) {
+  .workshop-grid {
+    --workspace-h: clamp(540px, calc(100vh - 370px), 780px);
+    grid-template-columns: minmax(0, 1.45fr) minmax(330px, 0.75fr);
+    align-items: stretch;
+  }
+  .board-panel, .chat-panel {
+    height: var(--workspace-h);
+    min-height: 0;
+    max-height: none;
+  }
+  .board-panel {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 140, 165, 0.35) transparent;
+  }
+  .board-panel::-webkit-scrollbar { width: 6px; }
+  .board-panel::-webkit-scrollbar-thumb { background: rgba(120, 140, 165, 0.32); border-radius: 6px; }
+  .board-head {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin: -2px -2px 0;
+    padding: 4px 2px 8px;
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .mindmap-canvas { min-height: 420px; }
+}
