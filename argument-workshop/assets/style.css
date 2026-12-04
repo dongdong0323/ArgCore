@@ -2713,3 +2713,157 @@ html[data-theme="light"] .evidence-fab:hover {
   background: linear-gradient(180deg, #9bc7ff 0%, #4b84f5 100%);
   color: #fff;
 }
+
+/* 材料与标题分离 */
+.topic-input { min-height: 96px; }
+.workshop-title-btn {
+  flex: 0 0 auto;
+  max-width: 230px;
+  height: 27px;
+  padding: 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--book);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workshop-title-btn span { margin-right: 5px; color: var(--ink-faint); font-family: var(--sans); font-size: 8px; letter-spacing: 0.1em; }
+.workshop-title-btn:hover { border-color: var(--red); color: var(--ink); }
+.title-modal {
+  width: min(560px, 92vw);
+  padding: 18px 20px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass-strong);
+  box-shadow: 0 30px 80px -24px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(26px);
+  backdrop-filter: blur(26px);
+}
+.title-field { display: block; margin-top: 12px; color: var(--ink-faint); font-size: 10px; }
+.title-field input {
+  display: block; width: 100%; height: 40px; margin-top: 5px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.04);
+  color: var(--ink); font-family: var(--book); font-size: 15px;
+}
+.title-field input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 2px rgba(91, 157, 255, 0.10); }
+.title-suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.title-suggestions button {
+  padding: 5px 8px; border: 1px solid var(--line-soft); border-radius: 5px;
+  background: transparent; color: var(--ink-soft); font-family: var(--book); font-size: 11px;
+}
+.title-suggestions button:hover { border-color: var(--red); color: var(--ink); }
+.title-hint { margin-top: 8px; color: var(--ink-faint); font-size: 9px; }
+.outline-material { padding: 8px 10px; border-left: 2px solid #b59b62; background: #faf6eb; color: #3d3a33; font-size: 11.5px; line-height: 1.8; white-space: pre-wrap; }
+html[data-theme="light"] .workshop-title-btn { border-color: rgba(28, 48, 78, 0.12); color: #4e5a6b; }
+html[data-theme="light"] .title-modal { background: rgba(255, 255, 255, 0.94); border-color: rgba(255, 255, 255, 0.96); }
+html[data-theme="light"] .title-field input { background: #fff; border-color: rgba(20, 40, 70, 0.12); color: #202a38; }
+html[data-theme="light"] .title-suggestions button { border-color: rgba(20, 40, 70, 0.10); color: #4e5a6b; }
+@media (max-width: 1007px) {
+  .workshop-title-btn { order: 4; flex-basis: 100%; max-width: none; width: 100%; margin-top: 3px; }
+}
+
+/* =========================================================
+   学术排版：纸张、墨色、克制
+   ========================================================= */
+:root {
+  --red: #315a7d;
+  --red-deep: #244561;
+  --red-pale: rgba(49, 90, 125, 0.10);
+  --gold: #9b7434;
+  --gold-pale: rgba(155, 116, 52, 0.10);
+  --panel-bg: rgba(18, 21, 25, 0.91);
+  --panel-border: rgba(255, 255, 255, 0.10);
+  --glass-panel: rgba(18, 21, 25, 0.82);
+  --glass-strong: rgba(22, 26, 31, 0.94);
+  --header-bg: rgba(20, 23, 27, 0.82);
+}
+html[data-theme="light"] {
+  --red: #274d6d;
+  --red-deep: #1d3b55;
+  --red-pale: rgba(39, 77, 109, 0.08);
+  --gold: #8d6a31;
+  --gold-pale: rgba(141, 106, 49, 0.09);
+  --panel-bg: rgba(255, 253, 247, 0.84);
+  --panel-border: rgba(59, 53, 42, 0.12);
+  --glass-panel: rgba(255, 253, 247, 0.82);
+  --glass-strong: rgba(255, 253, 247, 0.94);
+  --header-bg: rgba(252, 249, 242, 0.82);
+}
+html[data-theme="dark"] body {
+  background-color: #15181c;
+  background-image:
+    radial-gradient(820px 500px at 50% -12%, rgba(48, 72, 88, 0.34), transparent 64%),
+    radial-gradient(620px 440px at 90% 18%, rgba(92, 68, 38, 0.10), transparent 62%);
+}
+html[data-theme="light"] body {
+  background-color: #f2efe7;
+  background-image:
+    radial-gradient(820px 500px at 50% -12%, rgba(172, 154, 118, 0.22), transparent 64%),
+    radial-gradient(620px 440px at 92% 18%, rgba(183, 145, 98, 0.10), transparent 62%);
+}
+html[data-theme="dark"] #app { background-color: rgba(18, 21, 25, 0.82); background-image: none; border-color: rgba(255, 255, 255, 0.08); }
+html[data-theme="light"] #app { background-color: rgba(255, 253, 247, 0.76); background-image: none; border-color: rgba(59, 53, 42, 0.10); }
+html[data-theme="dark"] .masthead { background: rgba(20, 23, 27, 0.86); }
+html[data-theme="light"] .masthead { background: rgba(252, 249, 242, 0.88); }
+html[data-theme="light"] .prompt-card { background: rgba(255, 253, 247, 0.76); border-color: rgba(59, 53, 42, 0.12); }
+html[data-theme="dark"] .prompt-card { background: rgba(24, 27, 31, 0.78); }
+html[data-theme="light"] .board-panel, html[data-theme="light"] .chat-panel { background: var(--panel-bg); border-color: var(--panel-border); }
+html[data-theme="dark"] .board-panel, html[data-theme="dark"] .chat-panel { background: var(--panel-bg); border-color: var(--panel-border); }
+html[data-theme="light"] .node-card { background: rgba(255, 253, 247, 0.92); border-color: rgba(59, 53, 42, 0.14); }
+html[data-theme="dark"] .node-card { background: rgba(24, 27, 31, 0.96); border-color: rgba(255, 255, 255, 0.11); }
+html[data-theme="light"] .node-card.type-claim { background: linear-gradient(145deg, rgba(39, 77, 109, 0.10), rgba(255, 253, 247, 0.96)); border-color: rgba(39, 77, 109, 0.42); }
+html[data-theme="dark"] .node-card.type-claim { background: linear-gradient(145deg, rgba(62, 96, 122, 0.28), rgba(24, 27, 31, 0.97)); border-color: rgba(101, 145, 177, 0.55); }
+html[data-theme="light"] .node-card.type-evidence { background: rgba(252, 248, 238, 0.96); border-color: rgba(141, 106, 49, 0.30); }
+html[data-theme="dark"] .node-card.type-evidence { background: rgba(28, 25, 20, 0.96); border-color: rgba(172, 132, 70, 0.34); }
+html[data-theme="light"] .node-card.is-selected { background: linear-gradient(145deg, rgba(39, 77, 109, 0.12), rgba(255, 253, 247, 0.98)); border-color: #274d6d; }
+html[data-theme="dark"] .node-card.is-selected { background: rgba(31, 42, 53, 0.98); border-color: #78a3c4; }
+html[data-theme="light"] .btn-primary { background: #274d6d; border-color: #274d6d; color: #fffdf7; box-shadow: 0 10px 24px -16px rgba(39, 77, 109, 0.6); }
+html[data-theme="light"] .btn-primary:hover { background: #356487; border-color: #356487; }
+.evidence-fab, html[data-theme="light"] .evidence-fab { background: linear-gradient(180deg, #3a607f 0%, #213f59 100%); color: #fffdf7; border-color: rgba(255, 253, 247, 0.25); box-shadow: 0 16px 36px -16px rgba(26, 51, 71, 0.65); }
+.evidence-fab:hover, html[data-theme="light"] .evidence-fab:hover { background: linear-gradient(180deg, #4b7595 0%, #2b4f6c 100%); color: #fffdf7; }
+.selection-type, .board-tip, .chat-mode { color: #315a7d; }
+html[data-theme="dark"] .selection-type, html[data-theme="dark"] .board-tip, html[data-theme="dark"] .chat-mode { color: #8fb3cb; }
+.link-claim { stroke: rgba(49, 90, 125, 0.55); }
+.link-evidence { stroke: rgba(155, 116, 52, 0.48); }
+.argument-flow { color: #6f7d88; }
+
+/* 字号与字形：向论文 / 书刊靠拢 */
+.level-tag, .admin-head .level-tag, .workshop-titlebar h2, .mode-card h3 {
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+.prompt-text { font-size: 15px; line-height: 1.95; letter-spacing: 0.01em; }
+.workshop-deck { font-size: 13.5px; line-height: 1.85; }
+.mode-card h3 { font-size: 22px; }
+.mode-card p { font-size: 13.5px; line-height: 1.85; }
+.node-text { font-size: 13.5px; line-height: 1.78; }
+.node-card.type-claim .node-text { font-size: 15px; line-height: 1.75; }
+.node-card.type-evidence .node-text { font-size: 13px; line-height: 1.7; }
+.chat-bubble p { font-size: 13.5px; line-height: 1.85; }
+.chat-input textarea { font-size: 13.5px; line-height: 1.75; }
+.help-list li, .admin-lede { font-size: 13.5px; line-height: 1.9; }
+.admin-card p, .admin-card li { font-size: 12.5px; line-height: 1.85; }
+.report-issues li, .outline-detail { font-size: 12px; line-height: 1.75; }
+.node-type, .node-parent, .node-suggested { font-size: 9.5px; letter-spacing: 0.06em; }
+.board-head b { font-size: 14px; letter-spacing: 0.04em; }
+.board-head small, .board-tip { font-size: 10px; }
+.pool-head span { font-size: 11.5px; }
+.pool-head small, .pool-empty { font-size: 10px; }
+.step-body b { font-size: 11.5px; }
+.selection-text { font-size: 12.5px; }
+.bar-field { font-size: 10.5px; }
+.bar-btn { font-size: 11.5px; }
+.chat-foot { font-size: 10px; }
+.workshop-count { font-size: 10px; }
+.workshop-footnote { font-size: 10.5px; }
+
+/* 收敛圆角与光晕 */
+.prompt-card, .stepbar, .board-panel, .chat-panel, .mode-card, .selection-bar,
+.evidence-drawer, .report-dock, .help-modal, .export-modal, .topic-card { border-radius: 10px; }
+.node-card { border-radius: 6px; }
+.bar-btn, .bar-field select, .title-field input, .title-suggestions button { border-radius: 4px; }
+.mode-num { border-radius: 4px; }

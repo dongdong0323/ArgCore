@@ -39,6 +39,7 @@
     cancelEdit: false,
     reportOpen: false,
     report: null,
+    titleOpen: false,
     evidenceOpen: false,
     evidenceTab: 'find',
     evidenceSelected: [],
@@ -124,15 +125,16 @@
   function wsId(prefix) {
     return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
-  function blankWorkshop(topic) {
-    return { mode: null, topic: topic || '', messages: [], nodes: [], thesis: '', createdAt: null, lastCheckAt: null };
+  function blankWorkshop(material, title) {
+    return { mode: null, material: material || '', title: title || '', messages: [], nodes: [], thesis: '', createdAt: null, lastCheckAt: null };
   }
   function ensureWorkshop() {
     if (!S.workshop || typeof S.workshop !== 'object') {
       S.workshop = blankWorkshop('');
     }
     const ws = S.workshop;
-    ws.topic = typeof ws.topic === 'string' ? ws.topic : '';
+    ws.material = typeof ws.material === 'string' ? ws.material : (typeof ws.topic === 'string' ? ws.topic : '');
+    ws.title = typeof ws.title === 'string' ? ws.title : '';
     ws.messages = Array.isArray(ws.messages) ? ws.messages : [];
     ws.nodes = Array.isArray(ws.nodes) ? ws.nodes : [];
     ws.nodes.forEach(function (n, i) {
@@ -148,17 +150,17 @@
   function initWorkshop(mode) {
     const info = modeInfo(mode);
     const current = ensureWorkshop();
-    const topic = current.topic.trim();
-    if (!topic) {
-      toast('先写下作文题目，再选开始方式。');
-      const input = document.getElementById('topic-input');
+    const material = current.material.trim();
+    if (!material) {
+      toast('先输入作文材料，再选开始方式。');
+      const input = document.getElementById('material-input');
       if (input) input.focus();
       return;
     }
     const first = info.id === 'thesis-first'
       ? '先写一句判断，再补理由。用一句“我认为……”说说看。'
       : '先把零碎想法一句一句说出来，不用完整，也不用急着下结论。';
-    S.workshop = blankWorkshop(topic);
+    S.workshop = blankWorkshop(material);
     S.workshop.mode = info.id;
     S.workshop.messages = [{ id: wsId('m'), role: 'ai', text: first }];
     S.workshop.createdAt = Date.now();
@@ -462,10 +464,10 @@
 
   function buildEvidenceHints(ws) {
     const reasons = selectedEvidenceReasons(ws);
-    const topic = (ws.topic || '').trim();
+    const material = (ws.material || '').trim();
     const query = ui.evidenceQuery.trim();
     return reasons.map(function (r) {
-      const base = [topic, r.text, query].filter(Boolean).join(' ');
+      const base = [material, r.text, query].filter(Boolean).join(' ');
       const encoded = encodeURIComponent(base);
       return {
         claim: r.text,
@@ -573,6 +575,38 @@
     );
   }
 
+  function titleSuggestions(ws) {
+    const material = (ws.material || '').trim();
+    const claim = wsClaim(ws);
+    const first = material.split(/[。！？!?\n]/)[0].trim();
+    const core = claim ? claim.text.replace(/[。！？!?]+$/g, '') : '';
+    const key = (core || first).replace(/^(我认为|我觉得|在我看来|我以为)[，,\s]*/, '').slice(0, 18);
+    const list = [];
+    if (first && first.length >= 6) list.push(first.replace(/[。！？!?]+$/g, ''));
+    if (core && core.length >= 6) list.push(core.slice(0, 28));
+    if (key) list.push('重思' + key);
+    if (key) list.push(key + '：一个待回答的问题');
+    return list.filter(function (x, i, arr) { return x && arr.indexOf(x) === i; }).slice(0, 4);
+  }
+
+  function titleModalHTML(ws) {
+    if (!ui.titleOpen) return '';
+    const suggestions = titleSuggestions(ws);
+    return (
+      '<div class="modal-backdrop" data-action="close-title">' +
+      '<div class="title-modal" role="dialog" aria-modal="true" aria-label="拟标题">' +
+      '<div class="export-head"><div><b>拟标题</b><small>标题可以最后再定，先有自己的判断</small></div><button type="button" class="modal-close" data-action="close-title">×</button></div>' +
+      '<label class="title-field">标题<input id="title-input" type="text" value="' + esc(ws.title || '') + '" placeholder="写一个标题，或从下面选一个" /></label>' +
+      '<div class="title-suggestions">' + suggestions.map(function (x) {
+        return '<button type="button" data-action="title-suggestion" data-title="' + esc(x) + '">' + esc(x) + '</button>';
+      }).join('') + '</div>' +
+      '<p class="title-hint">这些是本地规则生成的候选，不一定好；可以自己改。</p>' +
+      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="save-title">保存标题</button><button type="button" class="btn btn-ghost" data-action="close-title">关闭</button></div>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
   /* ---------------- 构思台 ---------------- */
   function workshopHTML() {
     const ws = ensureWorkshop();
@@ -586,7 +620,8 @@
     return (
       '<div class="workshop-bar">' +
       '<div><span class="mode-badge">' + modeInfo(ws.mode).tag + '</span><b>' + modeInfo(ws.mode).name + '</b></div>' +
-      '<div class="workshop-topic" title="' + esc(ws.topic || '') + '"><span>题目</span>' + esc(ws.topic || '') + '</div>' +
+      '<div class="workshop-topic" title="' + esc(ws.material || '') + '"><span>材料</span>' + esc(ws.material || '') + '</div>' +
+      '<button type="button" class="workshop-title-btn" data-action="open-title" title="拟标题 / 改标题"><span>标题</span>' + esc(ws.title || '待拟') + '</button>' +
       '<div class="workshop-bar-right">' +
       '<span class="workshop-count">论点 ' + wsCount(ws).claim + ' · 分论点 ' + wsCount(ws).reason + ' · 论据 ' + wsCount(ws).evidence + '</span>' +
       '<div class="history-tools" aria-label="历史操作">' +
@@ -607,6 +642,7 @@
       evidenceDrawerHTML(ws) +
       reportDockHTML() +
       selectionBarHTML(ws) +
+      titleModalHTML(ws) +
       (ui.helpOpen ? helpModalHTML() : '')
     );
   }
@@ -667,18 +703,18 @@
   }
 
   function modeSelectHTML(ws) {
-    const topic = (ws.topic || '').trim();
+    const material = (ws.material || '').trim();
     return (
       '<section class="mode-select">' +
       '<div class="topic-card">' +
-      '<label class="topic-label" for="topic-input"><span>作文题目</span><small>先定题，再开始</small></label>' +
-      '<textarea id="topic-input" class="topic-input" rows="2" placeholder="输入作文题目，或你想讨论的话题……">' + esc(ws.topic || '') + '</textarea>' +
+      '<label class="topic-label" for="material-input"><span>作文材料</span><small>材料不是标题；标题可以最后再拟</small></label>' +
+      '<textarea id="material-input" class="topic-input" rows="4" placeholder="粘贴作文材料、题目要求，或你想讨论的现象……">' + esc(ws.material || '') + '</textarea>' +
       '</div>' +
       '<div class="mode-lede"><span>选一种开始方式</span></div>' +
       '<div class="mode-grid">' +
       COURSE.modes.map(function (m) {
         return (
-          '<button type="button" class="mode-card' + (topic ? '' : ' is-locked') + '" data-action="workshop-mode" data-mode="' + m.id + '">' +
+          '<button type="button" class="mode-card' + (material ? '' : ' is-locked') + '" data-action="workshop-mode" data-mode="' + m.id + '">' +
           '<span class="mode-num">' + (m.id === 'thesis-first' ? 'A' : 'B') + '</span>' +
           '<h3>' + m.name + '</h3>' +
           '<p>' + m.desc + '</p>' +
@@ -837,7 +873,7 @@
     const reasons = wsReasons(ws);
     const evidence = wsEvidence(ws);
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
-    const topic = ws.topic ? '「' + ws.topic + '」' : '这个题目';
+    const topic = ws.material ? '「' + ws.material.slice(0, 28) + '」' : '你贴的材料';
     if (!claim) {
       const ideas = ws.nodes.filter(function (n) { return n.type === 'other'; });
       if (ideas.length) {
@@ -1099,8 +1135,9 @@
       toast('先有一个中心论点，再导出提纲。');
       return;
     }
-    const topic = (ws.topic || '').trim();
-    ui.exportText = (topic ? '题目：' + topic + '\n\n' : '') + '议论文构思提纲\n\n' + window.Workshop.exportOutline(ws);
+    const material = (ws.material || '').trim();
+    const title = (ws.title || '').trim();
+    ui.exportText = (material ? '材料：' + material + '\n\n' : '') + (title ? '标题：' + title + '\n\n' : '标题：待拟\n\n') + '议论文构思提纲\n\n' + window.Workshop.exportOutline(ws);
     ui.showExport = true;
     render();
   }
@@ -1117,9 +1154,11 @@
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
     const others = ws.nodes.filter(function (n) { return n.type === 'other'; });
     const report = window.Workshop.check(ws);
-    const topic = (ws.topic || '').trim() || '未命名题目';
+    const title = (ws.title || '').trim() || '（待拟标题）';
+    const material = (ws.material || '').trim();
     let sectionNo = 0;
     const nextNo = function () { sectionNo += 1; return String(sectionNo).padStart(2, '0'); };
+    const materialNo = material ? nextNo() : '';
     const claimNo = nextNo();
     const subNo = nextNo();
     const counterNo = counters.length ? nextNo() : '';
@@ -1134,7 +1173,8 @@
     };
     return (
       '<article class="outline-sheet">' +
-      '<header class="outline-sheet-head"><div class="outline-kicker">ARGUMENT OUTLINE / 议论文构思提纲</div><h1>' + esc(topic) + '</h1><p>中心论点 · 分论点 · 论据</p></header>' +
+      '<header class="outline-sheet-head"><div class="outline-kicker">ARGUMENT OUTLINE / 议论文构思提纲</div><h1>' + esc(title) + '</h1><p>中心论点 · 分论点 · 论据</p></header>' +
+      (material ? '<section class="outline-sec"><span class="outline-no">' + materialNo + '</span><h2>作文材料</h2><p class="outline-material">' + esc(material) + '</p></section>' : '' ) +
       '<section class="outline-sec"><span class="outline-no">' + claimNo + '</span><h2>中心论点</h2><p class="outline-claim">' + (claim ? esc(claim.text) : '（还没有中心论点）') + '</p></section>' +
       '<section class="outline-sec"><span class="outline-no">' + subNo + '</span><h2>分论点</h2>' +
       (reasons.length ? reasons.map(function (r, i) {
@@ -1174,7 +1214,7 @@
     return (
       '<div class="admin-head"><div class="admin-kicker">管理员模式 · 只读总览</div><h2 class="level-tag">构思台框架</h2>' +
       '<p class="admin-lede">一个不绑定题目的议论文构思台：把零散想法收成中心论点、分论点和论据，再检查、导出。</p>' +
-      '<p class="admin-topic">' + (ws.topic ? '当前题目：' + esc(ws.topic) : '当前题目：未填写') + '</p></div>' +
+      '<p class="admin-topic">' + (ws.material ? '当前材料：' + esc(ws.material) : '当前材料：未填写') + '<br>' + (ws.title ? '当前标题：' + esc(ws.title) : '当前标题：待拟') + '</p></div>' +
       '<div class="admin-stats">' +
       '<div><b>2</b><span>起步方式</span></div>' +
       '<div><b>5</b><span>卡片类型</span></div>' +
@@ -1370,6 +1410,32 @@
       render();
       return;
     }
+    if (action === 'open-title') {
+      ui.titleOpen = true;
+      render();
+      return;
+    }
+    if (action === 'close-title') {
+      if (e.target.closest('.title-modal') && !e.target.closest('[data-action="close-title"]')) return;
+      ui.titleOpen = false;
+      render();
+      return;
+    }
+    if (action === 'title-suggestion') {
+      const input = document.getElementById('title-input');
+      if (input) { input.value = el.dataset.title || ''; input.focus(); }
+      return;
+    }
+    if (action === 'save-title') {
+      const input = document.getElementById('title-input');
+      const ws = ensureWorkshop();
+      ws.title = (input ? input.value : '').trim();
+      ui.titleOpen = false;
+      save();
+      render();
+      toast(ws.title ? '标题已保存。' : '标题先留空，稍后再拟。');
+      return;
+    }
     if (action === 'open-evidence') {
       const selected = ui.selectedNodeId ? wsNode(ensureWorkshop(), ui.selectedNodeId) : null;
       if (selected && selected.type === 'reason' && ui.evidenceSelected.indexOf(selected.id) === -1) {
@@ -1539,8 +1605,9 @@
     if (action === 'workshop-mode') { initWorkshop(el.dataset.mode); return; }
     if (action === 'workshop-reset') {
       if (!confirm('重选方式会清空当前聊天和思路图，确定吗？')) return;
-      const topic = (S.workshop && S.workshop.topic) || '';
-      S.workshop = blankWorkshop(topic);
+      const material = (S.workshop && S.workshop.material) || '';
+      const title = (S.workshop && S.workshop.title) || '';
+      S.workshop = blankWorkshop(material, title);
       ui.candidate = null;
       ui.editingNodeId = null;
       ui.selectedNodeId = null;
@@ -1591,7 +1658,7 @@
       return;
     }
     if (action === 'copy-export') {
-      ui.exportText = ((ensureWorkshop().topic || '').trim() ? '题目：' + ensureWorkshop().topic.trim() + '\n\n' : '') + '议论文构思提纲\n\n' + window.Workshop.exportOutline(ensureWorkshop());
+      ui.exportText = ((ensureWorkshop().material || '').trim() ? '材料：' + ensureWorkshop().material.trim() + '\n\n' : '') + ((ensureWorkshop().title || '').trim() ? '标题：' + ensureWorkshop().title.trim() + '\n\n' : '标题：待拟\n\n') + '议论文构思提纲\n\n' + window.Workshop.exportOutline(ensureWorkshop());
       const done = function () { toast('提纲已复制。'); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(ui.exportText).then(done).catch(function () { toast('复制失败，请重试。'); });
@@ -1671,9 +1738,9 @@
       ui.evidenceUseSummary = e.target.value;
       return;
     }
-    if (e.target.id === 'topic-input') {
+    if (e.target.id === 'material-input') {
       const ws = ensureWorkshop();
-      ws.topic = e.target.value;
+      ws.material = e.target.value;
       save();
       const hasTopic = e.target.value.trim().length > 0;
       document.querySelectorAll('.mode-card').forEach(function (card) {

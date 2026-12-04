@@ -1,6 +1,76 @@
 # ArgCore
-A high‑school argumentative‑essay research project, providing material collection and practical writing guidance, not merely a simple material library. 123456
+
+高中议论文写作研究项目：从材料出发，把一个判断搭成可检查的分论点与论据结构。
+
+## 正式入口：Vite + React
+
+仓库根目录是正式构建入口。`argument-workshop/` 保留构思台控制器、`workshop.js` 归类/检查规则和视觉样式；`src/App.jsx` 是 React 宿主，`src/legacy.js` 按顺序加载 `data.js`、`workshop.js` 和现有 DOM 控制器。这样构建入口统一到根目录，同时复用已验证的拖拽、撤销、聊天草稿和导出逻辑。
+
+### 环境
+
+- Node.js ≥ 20.19
+- pnpm 12.26.0（`packageManager` 已锁定）
+
+如果本机没有 pnpm：
+
+```bash
+corepack enable pnpm
+pnpm --version
+```
+
+### 安装与构建
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run build
+```
+
+构建产物在：
+
+```text
+dist/
+├── index.html
+└── assets/
+```
+
+`vite.config.js` 使用 `base: './'`，所以 `dist/` 可以部署在根路径，也可以直接放在任意子目录（例如 `/argument-workshop/`）；页面导航使用 hash，不依赖服务器路由。
+
+### 本地预览构建产物
+
+```bash
+pnpm run preview
+```
+
+或：
+
+```bash
+python3 -m http.server 4173 --directory dist
+```
+
+然后打开 `http://127.0.0.1:4173/`。
+
+### 开发
+
+```bash
+pnpm run dev
+```
+
+## 材料与标题
+
+首页输入的是**作文材料**，不是标题。标题可以后面点工作区顶部的「标题 待拟」：
+
+- 输入自己的标题；
+- 或从本地生成的三到四个候选里选一个再改；
+- 导出提纲和 PDF 会分别保留“材料”和“标题”。
 
 ## 子项目
 
-- [`argument-workshop/`](./argument-workshop/) — 构思台：把零散想法整理成一条可检查、可导出的议论文论证链。
+- [`argument-workshop/`](./argument-workshop/) — 构思台源码：`workshop.js` 规则、现有控制器、样式、设计与截图。
+- `argument-workshop/index.html` 仍可作为旧版独立静态入口；正式发布请使用根目录 `pnpm run build` 生成的 `dist/`。
+
+## 验证
+
+构建后已用浏览器检查根路径和子目录部署：
+
+- `/` 首屏显示“作文材料”和两种起步方式；
+- `/argument-workshop/` 子目录同样加载成功，资源无 404。

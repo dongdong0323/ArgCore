@@ -1,0 +1,15 @@
+#root { display: contents; }
+#boot-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #f2efe7;
+  color: #1d2328;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+}
+#boot-screen b { font-size: 28px; font-weight: 600; letter-spacing: 0.02em; }
+#boot-screen span { color: #777d82; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 12px; }
+#boot-screen.is-error span { max-width: 360px; text-align: center; line-height: 1.8; }
