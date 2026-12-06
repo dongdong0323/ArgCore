@@ -8,3 +8,6 @@ import '../argument-workshop/assets/coach-view.js';
 /* Feedback submission entry and review page: local-only until a platform endpoint is provided. */
 import '../argument-workshop/assets/feedback.js';
 import '../argument-workshop/assets/feedback-view.js';
+/* 站点首页与素材库：把构思台往下压一层，顶层加「搭 / 读」两条入口。 */
+import '../argument-workshop/assets/site-data.js';
+import '../argument-workshop/assets/site-view.js';
