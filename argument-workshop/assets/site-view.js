@@ -212,6 +212,82 @@
     );
   }
 
+  var SENTENCE_ROLE = {
+    thesis: { label: '立论', hint: '先给判断，给全段定调' },
+    explain: { label: '阐释', hint: '把判断展开成读者能接住的话' },
+    evidence: { label: '论据', hint: '用事实、引文或案例接住判断' },
+    'evidence-analysis': { label: '论据/分析', hint: '用材料推进，同时说明它证明了什么' },
+    analysis: { label: '分析', hint: '把材料翻回观点，说明它证明了什么' },
+    turn: { label: '转折', hint: '补边界或反方，防止把话说满' },
+    close: { label: '回扣', hint: '回到中心判断，收束全段' }
+  };
+
+  function splitSentences(text) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    var parts = clean.match(/[^。！？!?]+[。！？!?]?/g) || [];
+    return parts.map(function (x) { return x.trim(); }).filter(function (x) { return x.length >= 2; });
+  }
+
+  function analyzeParagraph(text) {
+    var sentences = splitSentences(text);
+    var items = sentences.map(function (t, i) {
+      var role = 'explain';
+      var isEvidence = /(《|例如|比如|据.{0,8}(报道|统计)|调查|研究|数据显示|史伯|郑和|孟子|老子|庄子|荀子|孔子|鲁迅|孙中山|张载|顾炎武|林则徐|方志敏|梁启超|王维|龚自珍|谭嗣同|康有为|严复)/.test(t) || /\d/.test(t);
+      var isAnalysis = /(因为|由于|这意味着|也就是说|换句话说|说明|讲的是|不是.*而是|恰恰|反而|只.*才|本质|关键在于|之所以|可那仍是|仍是|才明确)/.test(t);
+      if (i > 0 && /(但是|然而|不过|可是|当然|反过来)/.test(t)) role = 'turn';
+      else if (i === sentences.length - 1 || /(所以|因此|可见|总之|说到底|这才是|归根结底)/.test(t)) role = 'close';
+      else if (i === 0) role = 'thesis';
+      else if (isEvidence && isAnalysis) role = 'evidence-analysis';
+      else if (isEvidence) role = 'evidence';
+      else if (isAnalysis) role = 'analysis';
+      else if (/(我认为|应该|不能|必须|真正的|评价.*最)/.test(t)) role = 'thesis';
+      return { text: t, role: role, label: SENTENCE_ROLE[role].label, hint: SENTENCE_ROLE[role].hint };
+    });
+    var chain = [];
+    items.forEach(function (it) { if (chain.indexOf(it.label) === -1) chain.push(it.label); });
+    var has = function (r) {
+      return items.some(function (it) {
+        if (r === 'analysis') return it.role === 'analysis' || it.role === 'evidence-analysis';
+        if (r === 'evidence') return it.role === 'evidence' || it.role === 'evidence-analysis';
+        return it.role === r;
+      });
+    };
+    var why = '先看它有没有把判断、材料和分析接成一条链。';
+    if (has('evidence') && has('analysis') && has('close')) why = '它不是“观点+例子”的硬拼：先立判断，用具体材料接住，再把材料翻回观点，最后回扣全段。';
+    else if (has('evidence') && !has('analysis')) why = '有观点和材料，但“材料为什么能证明观点”的分析句偏少，读者需要自己补一步。';
+    else if (!has('evidence')) why = '有判断和解释，但缺少具体材料；论证还停在“说理”，没有落地。';
+    else if (!has('close')) why = '有材料和分析，但结尾没有回扣中心判断，段落容易散。';
+    return { sentences: items, chain: chain, why: why };
+  }
+
+  function whyHTML(text, note) {
+    var a = analyzeParagraph(text);
+    if (!a.sentences.length) return '';
+    return (
+      '<div class="mat-why">' +
+      '<div class="mat-why-head"><span>为什么这一段好</span><small>逐句看内部逻辑</small></div>' +
+      (note ? '<p class="mat-why-summary">' + esc(note) + '</p>' : '<p class="mat-why-summary">' + esc(a.why) + '</p>') +
+      '<div class="why-chain">' + a.chain.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('<i>→</i>') + '</div>' +
+      '<ol class="why-sentences">' + a.sentences.map(function (s, i) {
+        return '<li><span class="why-no">' + (i + 1) + '</span><span class="why-role">' + esc(s.label) + '</span><p>' + esc(s.text) + '</p><small>' + esc(s.hint) + '</small></li>';
+      }).join('') + '</ol>' +
+      '</div>'
+    );
+  }
+
+  function labHTML() {
+    return (
+      '<section class="mat-lab">' +
+      '<div class="kicker">段落解剖 · 逐句看逻辑</div>' +
+      '<h2 class="mat-title mat-title--sm">为什么这一段好？</h2>' +
+      '<p class="sec-lead">粘贴一段议论段，系统按“立论 → 阐释 → 论据 → 分析 → 回扣”看每一句在做什么。</p>' +
+      '<textarea id="para-input" rows="4" placeholder="粘贴一段议论文字…"></textarea>' +
+      '<div class="mat-lab-actions"><button type="button" class="site-btn site-btn--primary" data-site-action="analyze-paragraph">解剖这一段</button><span>只看段内逻辑，不代替老师评分</span></div>' +
+      '<div class="mat-lab-result" id="para-result"></div>' +
+      '</section>'
+    );
+  }
+
   function cardHTML(c) {
     return (
       '<article class="mat-card" data-id="' + esc(c.id) + '">' +
@@ -236,7 +312,7 @@
       '<div class="mat-block"><div class="mat-label">使用提醒</div><p class="mat-note">' + esc(c.note) + '</p></div>' +
       '<div class="mat-block"><div class="mat-label">考场示范段</div>' +
       '<p class="mat-demo">' + esc(c.demo) + '</p>' +
-      '<p class="mat-demo-note">拆解：' + esc(c.demoNote) + '</p></div>' +
+      whyHTML(c.demo, c.demoNote) + '</div>' +
       '</div>' +
       '</article>'
     );
@@ -261,6 +337,7 @@
       }).join('') +
       '</div>' +
       '</section>' +
+      labHTML() +
       '<section class="mat-grid" id="mat-grid">' + cards.map(cardHTML).join('') + '</section>' +
       gameHTML() +
       '<section class="mat-cta">' +
@@ -406,6 +483,18 @@
       });
       var countEl = document.querySelector('.mat-count');
       if (countEl) countEl.textContent = list.length + ' / ' + D.cards.length + ' 则';
+      return;
+    }
+
+    if (action === 'analyze-paragraph') {
+      var input = document.getElementById('para-input');
+      var result = document.getElementById('para-result');
+      if (!input || !result) return;
+      if (input.value.trim().length < 20) {
+        result.innerHTML = '<p class="mat-lab-empty">至少贴一段完整的话。</p>';
+        return;
+      }
+      result.innerHTML = whyHTML(input.value.trim(), '');
       return;
     }
 
