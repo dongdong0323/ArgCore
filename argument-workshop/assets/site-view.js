@@ -188,7 +188,7 @@
       '<footer class="site-foot2">' +
       '<p class="foot-quote">「论证之道，不在堆叠，而在贯通。」</p>' +
       '<p>ArgCore 论核 · 高中议论文论证研习项目 ｜ ' + esc(D.meta.members) + ' ｜ ' + esc(D.meta.team) + '</p>' +
-      '<p class="foot-fine">素材来源：小组整理《作文》素材库（中华文明 · 中华文化 / 古代中国 / 近代中国），补充条目为公共史学常识。持续迭代中。</p>' +
+      '<p class="foot-fine">素材来源：小组整理《作文》素材库；引文以原文为准，标“概括/转述”的句子不是直接引语。</p>' +
       '</footer>'
     );
   }
@@ -254,6 +254,7 @@
       '<div class="kicker">READ · 先读别人怎么接</div>' +
       '<h1 class="mat-title">' + D.cards.length + ' 则素材，读的是「怎么接」</h1>' +
       '<p class="sec-lead">每则都拆成三层：原文怎么说、能扣在哪个论点上、示范段怎么把它接进段落。点开一枚卡片看全文。</p>' +
+      '<p class="mat-source-note">引文以原文为准；“概括/转述”不是直接引语。示范段只供拆解，请自己重写。</p>' +
       '<div class="mat-filters">' +
       D.cats.map(function (k) {
         return '<button type="button" class="mat-filter' + (k.id === cat ? ' is-on' : '') + '" aria-pressed="' + (k.id === cat ? 'true' : 'false') + '" data-site-action="filter" data-cat="' + esc(k.id) + '">' + esc(k.name) + '</button>';

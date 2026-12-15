@@ -92,9 +92,9 @@
     return {
       sample: '',
       bands: [
-        { name: '一类', min: 85, criteria: '中心论点明确；分论点有递进；论据真实、有来源；有反方回应。' },
-        { name: '二类', min: 70, criteria: '中心论点清楚；分论点基本成立；论据相关但来源不足。' },
-        { name: '三类', min: 0, criteria: '中心论点模糊；分论点重复；论据缺失或悬空。' }
+        { name: '一类', min: 85, criteria: '中心论点明确；至少两条有递进关系的分论点；至少两条可核对来源的论据；有反方回应。' },
+        { name: '二类', min: 70, criteria: '中心论点清楚；两条分论点基本成立；有相关论据，但来源或回应不足。' },
+        { name: '三类', min: 0, criteria: '中心论点模糊或偏移；分论点重复；论据缺失、未挂接或来源不可查。' }
       ]
     };
   }
@@ -1478,7 +1478,7 @@
         '<div><span>标准覆盖</span><b>' + Math.round(r.coverage * 100) + '%</b></div>' +
         '</div>' +
         '<p class="score-criteria">' + esc(r.band.criteria) + '</p>' +
-        '<p class="score-note">本地规则初判 · 老师最终评分</p>';
+        '<p class="score-note">本地规则初判 · 老师最终评分（不看语言与思辨深度）</p>';
     return (
       '<div class="modal-backdrop">' +
       '<div class="score-modal" role="dialog" aria-modal="true" aria-label="快速定档">' +
@@ -1883,6 +1883,8 @@
     if (action === 'open-title') {
       ui.titleOpen = true;
       render();
+      const input = document.getElementById('title-input');
+      if (input) input.focus();
       return;
     }
     if (action === 'close-title') {
@@ -2263,6 +2265,9 @@
     }
     if (e.key === 'Escape') {
       if (ui.showExport) { closeExport(); return; }
+      if (ui.titleOpen) { ui.titleOpen = false; render(); return; }
+      if (ui.importOpen) { ui.importOpen = false; render(); return; }
+      if (ui.scoreOpen) { ui.scoreOpen = false; render(); return; }
       if (ui.helpOpen) { ui.helpOpen = false; render(); return; }
       if (ui.editingNodeId) { cancelEdit(); return; }
       if (ui.selectedNodeId) { ui.selectedNodeId = null; render(); return; }
