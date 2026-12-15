@@ -6,10 +6,16 @@
   const THEME_KEY = 'argument-workshop-theme';
   const LIB_KEY = 'argument-workshop-evidence-library-v1';
   const RUBRIC_KEY = 'argument-workshop-rubric-v1';
+  const TEACHER_PIN_KEY = 'argument-workshop-teacher-pin-v1';
+  const TEACHER_SESSION_KEY = 'argument-workshop-teacher-session';
+  const DRAFT_KEY = 'argument-workshop-chat-draft-v1';
   const app = document.getElementById('app');
 
   function defaultState() {
     return { v: 2, workshop: null };
+  }
+  function loadDraft() {
+    try { return localStorage.getItem(DRAFT_KEY) || ''; } catch (err) { return ''; }
   }
   function loadState() {
     try {
@@ -58,6 +64,9 @@
     scoreResult: null
   };
   ui.materialReady = !!(S.workshop && S.workshop.material && !S.workshop.mode);
+  ui.chatDraft = loadDraft();
+  let teacherUnlocked = false;
+  try { teacherUnlocked = sessionStorage.getItem(TEACHER_SESSION_KEY) === '1'; } catch (err) { /* ignore */ }
   let history = [];
   let future = [];
   let theme = readTheme();
@@ -150,6 +159,8 @@
   function save() {
     try {
       localStorage.setItem(NEW_KEY, JSON.stringify(S));
+      if (ui.chatDraft) localStorage.setItem(DRAFT_KEY, ui.chatDraft);
+      else localStorage.removeItem(DRAFT_KEY);
     } catch (err) { /* ignore */ }
   }
   function toast(msg) {
@@ -305,7 +316,7 @@
     return (
       '<header class="masthead">' +
       '<div class="masthead-inner">' +
-      '<a class="brand" href="#/" aria-label="回到构思台">' +
+      '<a class="brand" href="#/workshop" aria-label="回到构思台">' +
       '<span class="brand-seal">论</span>' +
       '<span class="brand-text"><span class="brand-kicker">议论文构思台</span></span>' +
       '</a>' +
@@ -988,7 +999,7 @@
     let typeLabel = window.Workshop.TYPE_LABEL[node.type] || '想法';
     if (node.type === 'reason' && index) typeLabel += ' ' + index;
     const suggested = node.type === 'other' && node.suggestedType && node.suggestedType !== 'other'
-      ? '<span class="node-suggested">AI 觉得像' + (window.Workshop.TYPE_LABEL[node.suggestedType] || '想法') + '</span>'
+      ? '<span class="node-suggested">规则判为' + (window.Workshop.TYPE_LABEL[node.suggestedType] || '想法') + '</span>'
       : '';
     const parentLabel = node.type === 'evidence' && parent
       ? '<span class="node-parent">支撑：分论点 ' + (wsReasons(ws).findIndex(function (r) { return r.id === parent.id; }) + 1) + '</span>'
@@ -1031,7 +1042,7 @@
     const report = m.report ? reportHTML(m.report) : '';
     return (
       '<div class="chat-msg ' + (m.role === 'ai' ? 'is-ai' : 'is-user') + '">' +
-      '<span class="chat-avatar">' + (m.role === 'ai' ? 'AI' : '我') + '</span>' +
+      '<span class="chat-avatar">' + (m.role === 'ai' ? '助' : '我') + '</span>' +
       '<div class="chat-bubble"><p>' + esc(m.text) + '</p>' + report + '</div>' +
       '</div>'
     );
@@ -1495,11 +1506,88 @@
   }
 
   /* ---------------- 管理员总览 ---------------- */
+  function backupPayload() {
+    let feedback = [];
+    try { feedback = JSON.parse(localStorage.getItem('argument-workshop-feedback-v1') || '[]'); } catch (err) { feedback = []; }
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      theme: theme,
+      workshop: S.workshop || null,
+      evidenceLibrary: evidenceLibrary,
+      rubric: rubric,
+      feedback: Array.isArray(feedback) ? feedback : []
+    };
+  }
+  function downloadBackup() {
+    const blob = new Blob([JSON.stringify(backupPayload(), null, 2)], { type: 'application/json;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'argcore-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('备份已下载。');
+  }
+  function importBackupFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const data = JSON.parse(String(reader.result || '{}'));
+        if (!data || data.version !== 1) throw new Error('version');
+        if (data.workshop) S.workshop = data.workshop;
+        if (Array.isArray(data.evidenceLibrary)) {
+          evidenceLibrary = data.evidenceLibrary.filter(function (x) { return x && x.id && x.title && x.source && x.detail; });
+          saveEvidenceLibrary();
+        }
+        if (data.rubric && Array.isArray(data.rubric.bands)) saveRubric(data.rubric);
+        if (Array.isArray(data.feedback)) {
+          try { localStorage.setItem('argument-workshop-feedback-v1', JSON.stringify(data.feedback)); } catch (err) { /* ignore */ }
+        }
+        if (data.theme === 'light' || data.theme === 'dark') { theme = data.theme; applyTheme(theme); }
+        ensureWorkshop();
+        save();
+        render();
+        toast('备份已导入。');
+      } catch (err) {
+        toast('备份文件无法识别。');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function hashPin(pin) {
+    let h = 2166136261;
+    for (let i = 0; i < pin.length; i += 1) {
+      h ^= pin.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return String(h >>> 0);
+  }
+  function teacherPinHash() {
+    try { return localStorage.getItem(TEACHER_PIN_KEY) || ''; } catch (err) { return ''; }
+  }
+  function teacherGateHTML() {
+    const hasPin = !!teacherPinHash();
+    return (
+      '<div class="admin-head"><div class="admin-kicker">教师入口</div><h2 class="level-tag">教师设置</h2></div>' +
+      '<section class="admin-section teacher-gate">' +
+      '<label class="rubric-field">' + (hasPin ? '输入教师 PIN' : '首次使用：设置教师 PIN（至少 4 位）') +
+      '<input id="teacher-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="教师 PIN" /></label>' +
+      '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="unlock-teacher">进入</button><button type="button" class="btn btn-ghost" data-action="home">返回构思台</button></div>' +
+      '<p class="teacher-gate-note">PIN 只保存在本机浏览器，用于课堂软隔离。</p>' +
+      '</section>'
+    );
+  }
+
   function adminHTML() {
+    if (!teacherUnlocked) return teacherGateHTML();
     return (
       '<div class="admin-head"><div class="admin-kicker">教师设置</div><h2 class="level-tag">课堂设置</h2></div>' +
       rubricEditorHTML() +
-      '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button></div>'
+      '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button><button type="button" class="btn btn-ghost" data-action="export-backup">下载全部备份</button><button type="button" class="btn btn-ghost" data-action="choose-backup">导入备份</button><input id="backup-file" type="file" accept="application/json,.json" hidden /></div>'
     );
   }
 
@@ -1629,7 +1717,7 @@
     if (!el || el.disabled) return;
     const action = el.dataset.action;
 
-    if (action === 'home') { navigate('#/'); return; }
+    if (action === 'home') { navigate('#/workshop'); return; }
     if (action === 'admin') { navigate('#/admin'); return; }
     if (action === 'toggle-theme') {
       theme = theme === 'dark' ? 'light' : 'dark';
@@ -1767,6 +1855,29 @@
       } else {
         window.prompt('复制课堂链接', link);
       }
+      return;
+    }
+    if (action === 'export-backup') { downloadBackup(); return; }
+    if (action === 'choose-backup') {
+      const input = document.getElementById('backup-file');
+      if (input) input.click();
+      return;
+    }
+    if (action === 'unlock-teacher') {
+      const input = document.getElementById('teacher-pin');
+      const pin = (input ? input.value : '').trim();
+      if (pin.length < 4) { toast('教师 PIN 至少 4 位。'); if (input) input.focus(); return; }
+      const stored = teacherPinHash();
+      if (stored && stored !== hashPin(pin)) { toast('教师 PIN 不正确。'); if (input) input.focus(); return; }
+      if (!stored) {
+        try { localStorage.setItem(TEACHER_PIN_KEY, hashPin(pin)); } catch (err) { /* ignore */ }
+        toast('教师 PIN 已设置。');
+      }
+      teacherUnlocked = true;
+      try { sessionStorage.setItem(TEACHER_SESSION_KEY, '1'); } catch (err) { /* ignore */ }
+      ui.view = 'admin';
+      if (location.hash !== '#/admin') { location.hash = '#/admin'; }
+      else { render(); }
       return;
     }
     if (action === 'open-title') {
@@ -2069,6 +2180,12 @@
 
   document.addEventListener('change', function (e) {
     const target = e.target;
+    if (target.id === 'backup-file') {
+      const file = target.files && target.files[0];
+      importBackupFile(file);
+      target.value = '';
+      return;
+    }
     if (target.dataset.evidenceClaim) {
       const id = target.dataset.evidenceClaim;
       const index = ui.evidenceSelected.indexOf(id);
@@ -2109,7 +2226,13 @@
       });
       return;
     }
-    if (e.target.id === 'chat-input') ui.chatDraft = e.target.value;
+    if (e.target.id === 'chat-input') {
+      ui.chatDraft = e.target.value;
+      try {
+        if (ui.chatDraft) localStorage.setItem(DRAFT_KEY, ui.chatDraft);
+        else localStorage.removeItem(DRAFT_KEY);
+      } catch (err) { /* ignore */ }
+    }
     else if (e.target.id === 'candidate-text' && ui.candidate) ui.candidate.text = e.target.value;
     else if (e.target.id === 'export-text') ui.exportText = e.target.value;
     else if (e.target.id === 'node-edit') {
@@ -2247,6 +2370,11 @@
     cleanupDrag(drag);
     render();
   });
+
+  window.ArgAuth = {
+    isTeacher: function () { return teacherUnlocked; },
+    hasPin: function () { return !!teacherPinHash(); }
+  };
 
   function route() {
     const hash = location.hash || '';

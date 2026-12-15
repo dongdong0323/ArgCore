@@ -113,27 +113,42 @@
   }
 
   /* 在构思台页脚追加两个入口按钮。 */
+  function isTeacher() {
+    return !!(window.ArgAuth && window.ArgAuth.isTeacher());
+  }
+
   function injectEntries() {
     const foot = document.querySelector('.site-foot .foot-right');
-    if (!foot || foot.querySelector('.fb-entry')) return;
-    const submitBtn = document.createElement('button');
-    submitBtn.type = 'button';
-    submitBtn.className = 'text-btn fb-entry';
-    submitBtn.dataset.fbEntry = 'submit';
-    submitBtn.textContent = '提交作业';
-    const reviewBtn = document.createElement('button');
-    reviewBtn.type = 'button';
-    reviewBtn.className = 'text-btn fb-entry';
-    reviewBtn.dataset.fbEntry = 'feedback';
-    reviewBtn.textContent = '反馈数据';
-    foot.appendChild(submitBtn);
-    foot.appendChild(reviewBtn);
+    if (!foot) return;
+    if (!foot.querySelector('[data-fb-entry="submit"]')) {
+      const submitBtn = document.createElement('button');
+      submitBtn.type = 'button';
+      submitBtn.className = 'text-btn fb-entry';
+      submitBtn.dataset.fbEntry = 'submit';
+      submitBtn.textContent = '提交作业';
+      foot.appendChild(submitBtn);
+    }
+    const review = foot.querySelector('[data-fb-entry="feedback"]');
+    if (isTeacher() && !review) {
+      const reviewBtn = document.createElement('button');
+      reviewBtn.type = 'button';
+      reviewBtn.className = 'text-btn fb-entry';
+      reviewBtn.dataset.fbEntry = 'feedback';
+      reviewBtn.textContent = '反馈数据';
+      foot.appendChild(reviewBtn);
+    } else if (!isTeacher() && review) {
+      review.remove();
+    }
   }
 
   /* 入口按钮委托：切换内部视图，不改 location.hash。 */
   document.addEventListener('click', function (e) {
     const entry = e.target.closest('[data-fb-entry]');
     if (entry) {
+      if (entry.dataset.fbEntry === 'feedback' && !isTeacher()) {
+        toastFb('请先在教师设置解锁。');
+        return;
+      }
       view = entry.dataset.fbEntry;
       mountFeedback();
       return;
@@ -161,6 +176,7 @@
     }
 
     if (action === 'record-delete') {
+      if (!isTeacher()) return;
       if (!confirm('删除这条记录？')) return;
       F.removeRecord(el.dataset.id);
       toastFb('已删除。');
@@ -169,6 +185,7 @@
     }
 
     if (action === 'export-all') {
+      if (!isTeacher()) return;
       const list = F.loadAll();
       if (!list.length) { toastFb('还没有记录可导出。'); return; }
       const text = list.map(function (r) {
@@ -181,6 +198,7 @@
     }
 
     if (action === 'clear-all') {
+      if (!isTeacher()) return;
       if (!confirm('清空本机全部反馈记录？此操作不可恢复。')) return;
       F.saveAll([]);
       toastFb('已清空。');

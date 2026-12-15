@@ -3237,3 +3237,15 @@ html[data-theme="light"] .fb-field textarea { background: #fff; border-color: rg
   .fb-card { padding: 14px; }
   .fb-actions--spread { flex-direction: column; align-items: stretch; }
 }
+
+/* 教师入口软隔离 */
+.teacher-gate { max-width: 460px; }
+.teacher-gate .rubric-field input {
+  display: block; width: 100%; height: 40px; margin-top: 5px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04); color: var(--ink);
+  font-family: var(--sans); font-size: 14px;
+}
+.teacher-gate .rubric-field input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 2px var(--red-pale); }
+.teacher-gate-note { margin: 10px 0 0; color: var(--ink-faint); font-size: 10px; }
+html[data-theme="light"] .teacher-gate .rubric-field input { background: #fff; border-color: rgba(20, 40, 70, 0.12); }
