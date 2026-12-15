@@ -118,9 +118,9 @@
     const ideaMode = mode === 'ideas-first' && !claim;
     let head;
     if (placement === 'other' && type === 'claim') {
-      head = ideaMode ? '这句我先放进“想法池”，AI 觉得像“中心论点”。' : '这句和现有论点有点像，我先放进“想法池”，你可以决定要不要替换。';
+      head = ideaMode ? '这句我先放进“想法池”，规则判为“中心论点”。' : '这句和现有论点有点像，我先放进“想法池”，你可以决定要不要替换。';
     } else if (placement === 'other') {
-      head = '这句我先放进“想法池”，AI 觉得像“' + (TYPE_LABEL[type] || '想法') + '”。';
+      head = '这句我先放进“想法池”，规则判为“' + (TYPE_LABEL[type] || '想法') + '”。';
     } else if (placement === 'claim') {
       head = '我把这句放进了“中心论点”。';
     } else {

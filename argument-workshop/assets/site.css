@@ -403,8 +403,8 @@ html[data-theme="light"] .mat-card.is-open { border-color: rgba(47, 111, 237, 0.
   padding: 1px 9px;
   margin-bottom: 6px;
 }
-.mat-card-head h3 { margin: 0 0 5px; font-size: 16.5px; letter-spacing: 0.02em; line-height: 1.5; }
-.mat-card-head p { margin: 0; font-size: 12.5px; color: var(--ink-faint); line-height: 1.75; }
+.mat-card-head .mat-title { display: block; margin: 0 0 5px; font-size: 16.5px; letter-spacing: 0.02em; line-height: 1.5; }
+.mat-card-head .mat-lead { display: block; margin: 0; font-size: 12.5px; color: var(--ink-faint); line-height: 1.75; }
 .mat-plus { flex: none; font-size: 18px; color: var(--ink-faint); line-height: 1.4; transition: transform .18s ease; }
 .mat-card.is-open .mat-plus { transform: rotate(45deg); color: var(--red); }
 

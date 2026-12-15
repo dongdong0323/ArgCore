@@ -215,16 +215,16 @@
   function cardHTML(c) {
     return (
       '<article class="mat-card" data-id="' + esc(c.id) + '">' +
-      '<button type="button" class="mat-card-head" data-site-action="toggle-card" data-id="' + esc(c.id) + '">' +
+      '<button type="button" class="mat-card-head" data-site-action="toggle-card" data-id="' + esc(c.id) + '" aria-expanded="false" aria-controls="mat-body-' + esc(c.id) + '">' +
       '<span class="mat-no">' + esc(c.no) + '</span>' +
       '<span class="mat-head-main">' +
       '<span class="mat-tag">' + esc(c.tag) + '</span>' +
-      '<h3>' + esc(c.title) + '</h3>' +
-      '<p>' + esc(c.lead) + '</p>' +
+      '<span class="mat-title">' + esc(c.title) + '</span>' +
+      '<span class="mat-lead">' + esc(c.lead) + '</span>' +
       '</span>' +
       '<span class="mat-plus" aria-hidden="true">+</span>' +
       '</button>' +
-      '<div class="mat-body">' +
+      '<div class="mat-body" id="mat-body-' + esc(c.id) + '">' +
       quotesHTML(c) +
       '<div class="mat-block"><div class="mat-label">适配论点</div><div class="mat-points">' +
       c.points.map(function (p) { return '<span class="mat-point">' + esc(p) + '</span>'; }).join('') +
@@ -256,7 +256,7 @@
       '<p class="sec-lead">每则都拆成三层：原文怎么说、能扣在哪个论点上、示范段怎么把它接进段落。点开一枚卡片看全文。</p>' +
       '<div class="mat-filters">' +
       D.cats.map(function (k) {
-        return '<button type="button" class="mat-filter' + (k.id === cat ? ' is-on' : '') + '" data-site-action="filter" data-cat="' + esc(k.id) + '">' + esc(k.name) + '</button>';
+        return '<button type="button" class="mat-filter' + (k.id === cat ? ' is-on' : '') + '" aria-pressed="' + (k.id === cat ? 'true' : 'false') + '" data-site-action="filter" data-cat="' + esc(k.id) + '">' + esc(k.name) + '</button>';
       }).join('') +
       '</div>' +
       '</section>' +
@@ -337,8 +337,9 @@
   function goWorkshop() {
     view = 'workshop';
     document.body.classList.remove('site-mode');
-    if (location.hash !== '#/' && location.hash !== '#/workshop') {
-      location.hash = '#/';
+    if (location.hash !== '#/workshop') {
+      location.hash = '#/workshop';
+      return;
     }
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
@@ -374,6 +375,7 @@
     if (action === 'home') {
       e.preventDefault();
       view = 'home';
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (err) { /* ignore */ }
       mount();
       return;
     }
@@ -397,7 +399,9 @@
       var list = cat === 'all' ? D.cards : D.cards.filter(function (c) { return c.cat === cat; });
       grid.innerHTML = list.map(cardHTML).join('');
       document.querySelectorAll('.mat-filter').forEach(function (b) {
-        b.classList.toggle('is-on', b.dataset.cat === cat);
+        var on = b.dataset.cat === cat;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
       var countEl = document.querySelector('.mat-count');
       if (countEl) countEl.textContent = list.length + ' / ' + D.cards.length + ' 则';
@@ -407,7 +411,8 @@
     if (action === 'toggle-card') {
       var card = el.closest('.mat-card');
       if (!card) return;
-      card.classList.toggle('is-open');
+      var open = card.classList.toggle('is-open');
+      el.setAttribute('aria-expanded', open ? 'true' : 'false');
       return;
     }
 
@@ -463,9 +468,15 @@
     if (gameState) gameState.msg = text;
   }
 
-  /* 初始：先接管为首页；构思台重渲染后由下面的轻量检查补回入口。 */
-  view = 'home';
-  mount();
+  /* 初始：深链接直接保留构思台 / 教师入口，其余才接管为首页。 */
+  if (location.hash === '#/workshop' || location.hash === '#/admin') {
+    view = 'workshop';
+    document.body.classList.remove('site-mode');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  } else {
+    view = 'home';
+    mount();
+  }
   injectHomeEntry();
   setInterval(injectHomeEntry, 1000);
 })();
