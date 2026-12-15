@@ -92,9 +92,11 @@
     return {
       sample: '',
       bands: [
-        { name: '一类', min: 85, criteria: '中心论点明确；至少两条有递进关系的分论点；至少两条可核对来源的论据；有反方回应。' },
-        { name: '二类', min: 70, criteria: '中心论点清楚；两条分论点基本成立；有相关论据，但来源或回应不足。' },
-        { name: '三类', min: 0, criteria: '中心论点模糊或偏移；分论点重复；论据缺失、未挂接或来源不可查。' }
+        { name: '一类', min: 35, criteria: '说理很充分，论据很恰当，能有力地说服人，让人感觉“妙啊”。' },
+        { name: '二类上', min: 33, criteria: '能说服人，无功无过。' },
+        { name: '二类中', min: 31, criteria: '差不多能说服人。' },
+        { name: '二类下', min: 29, criteria: '是合题的。' },
+        { name: '三类', min: 0, criteria: '不合题。' }
       ]
     };
   }
@@ -107,7 +109,9 @@
       const bands = parsed.bands.filter(function (b) {
         return b && typeof b.name === 'string' && typeof b.criteria === 'string' && Number.isFinite(Number(b.min));
       }).map(function (b) { return { name: b.name, min: Number(b.min), criteria: b.criteria }; });
-      return { sample: parsed.sample, bands: bands.length ? bands : defaultRubric().bands };
+      const defaults = defaultRubric().bands;
+      if (bands.length !== defaults.length) return { sample: parsed.sample, bands: defaults };
+      return { sample: parsed.sample, bands: bands };
     } catch (err) {
       return defaultRubric();
     }
@@ -1425,6 +1429,7 @@
       const pair = clean.slice(i, i + 2);
       if (/^[\u4e00-\u9fa5]{2}$/.test(pair)) set.add(pair);
     }
+    (clean.match(/[A-Za-z0-9]+/g) || []).forEach(function (x) { if (x.length >= 2) set.add(x.toLowerCase()); });
     return set;
   }
   function overlapOf(a, b) {
@@ -1459,11 +1464,18 @@
     ];
     const active = checks.filter(function (c) { return c.word.test(rubricText); });
     const coverage = (active.length ? active.filter(function (c) { return c.pass; }).length / active.length : 0);
+    const materialSet = bigramSet(ws.material || '');
+    const claimSet = bigramSet(claim ? claim.text : '');
+    const topicSim = claimSet.size ? overlapOf(claimSet, materialSet) : 0;
+    const onTopic = !!claim && (!(ws.material || '').trim() || topicSim >= 0.05);
     const raw = report.score * 0.70 + sampleSim * 100 * 0.15 + coverage * 100 * 0.15;
-    const score = Math.max(0, Math.min(100, Math.round(raw)));
+    let score = Math.round(20 + raw * 0.2);
+    score = Math.max(0, Math.min(40, score));
+    if (!onTopic) score = Math.min(28, score);
+    else score = Math.max(29, score);
     const bands = rubric.bands.slice().sort(function (a, b) { return b.min - a.min; });
     const band = bands.find(function (b) { return score >= b.min; }) || bands[bands.length - 1];
-    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage };
+    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage, onTopic: onTopic, topicSim: topicSim };
   }
 
   function scoreModalHTML() {
@@ -1471,11 +1483,12 @@
     const r = ui.scoreResult || {};
     const body = r.error
       ? '<p class="score-error">' + esc(r.error) + '</p>'
-      : '<div class="score-band"><span>' + esc(r.band.name) + '</span><b>' + r.score + '</b><small>/ 100</small></div>' +
+      : '<div class="score-band"><span>' + esc(r.band.name) + '</span><b>' + r.score + '</b><small>/ 40</small></div>' +
         '<div class="score-metrics">' +
         '<div><span>结构</span><b>' + r.structure + '</b></div>' +
         '<div><span>范文贴合</span><b>' + Math.round(r.sampleSim * 100) + '%</b></div>' +
         '<div><span>标准覆盖</span><b>' + Math.round(r.coverage * 100) + '%</b></div>' +
+        '<div><span>切题</span><b>' + (r.onTopic ? '是' : '否') + '</b></div>' +
         '</div>' +
         '<p class="score-criteria">' + esc(r.band.criteria) + '</p>' +
         '<p class="score-note">本地规则初判 · 老师最终评分（不看语言与思辨深度）</p>';

@@ -3116,7 +3116,7 @@ html[data-theme="light"] .score-modal { background: rgba(255, 255, 255, 0.92); }
 .score-band span { color: var(--red); font-family: var(--book); font-size: 26px; font-weight: 600; }
 .score-band b { margin-left: auto; color: var(--ink); font-family: var(--sans); font-size: 42px; font-weight: 600; letter-spacing: -0.04em; }
 .score-band small { color: var(--ink-faint); font-size: 11px; }
-.score-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.score-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .score-metrics div { padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 7px; }
 .score-metrics span { display: block; color: var(--ink-faint); font-family: var(--sans); font-size: 9px; }
 .score-metrics b { display: block; margin-top: 3px; color: var(--ink); font-family: var(--sans); font-size: 17px; font-weight: 500; }
@@ -3147,6 +3147,7 @@ html[data-theme="light"] .rubric-band input { background: #fff; border-color: rg
 @media (max-width: 760px) {
   .rubric-bands { grid-template-columns: 1fr; }
   .score-band b { font-size: 36px; }
+  .score-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .rubric-actions { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 760px) {
