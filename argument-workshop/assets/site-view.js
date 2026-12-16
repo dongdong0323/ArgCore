@@ -15,9 +15,28 @@
   if (!D) return;
 
   var THEME_KEY = 'argument-workshop-theme';
-  var view = 'home';            // home | materials | workshop
+  var view = 'home';            // home | materials | topic | workshop
   var cat = 'all';
   var gameState = null;
+
+  /* 一题多证（论题）相关状态 */
+  var TOPICS = window.ArgTopics || [];
+  var T = TOPICS[0] || null;
+  var evType = 'all';           // all | 名言 | 史例 | 案例 | 理论 | 类比
+  var labOpen = {};             // { labId: true } 已揭晓诊断的工坊
+  var CHECK_KEY = 'argument-workshop-topic-checks-' + (T ? T.id : 'x');
+  var checked = loadChecks();
+
+  function loadChecks() {
+    try {
+      var raw = localStorage.getItem(CHECK_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveChecks() {
+    try { localStorage.setItem(CHECK_KEY, JSON.stringify(checked)); } catch (e) { /* ignore */ }
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -193,10 +212,28 @@
     );
   }
 
+  /* 首页窄带：一题多证（不抢主视觉，只留一个入口） */
+  function topicStripHTML() {
+    if (!T) return '';
+    var n = 0;
+    T.groups.forEach(function (g) { n += g.items.length; });
+    return (
+      '<section class="tp-topic-strip">' +
+      '<div class="tp-topic-strip-in">' +
+      '<div class="ts-main">' +
+      '<div class="tp-ts-kicker">新上线 · 一题多证</div>' +
+      '<h3 class="tp-ts-title">' + esc(T.title) + '</h3>' +
+      '<p class="tp-ts-lead">同一道题，' + n + ' 条论据按「它证明了什么」归好了类，每条都标了怎么接进段落。</p>' +
+      '</div>' +
+      '<button type="button" class="site-btn tp-ts-btn" data-site-action="topic">进去看 →</button>' +
+      '</div></section>'
+    );
+  }
+
   function homeHTML() {
     return topBarHTML() +
       '<main class="site-main">' +
-      heroHTML() + painHTML() + pathsHTML() + peekHTML() + howHTML() + footerHTML() +
+      heroHTML() + painHTML() + pathsHTML() + topicStripHTML() + peekHTML() + howHTML() + footerHTML() +
       '</main>';
   }
 
@@ -330,6 +367,7 @@
       '<div class="kicker">READ · 先读别人怎么接</div>' +
       '<h1 class="mat-title">' + D.cards.length + ' 则素材，读的是「怎么接」</h1>' +
       '<p class="sec-lead">每则都拆成三层：原文怎么说、能扣在哪个论点上、示范段怎么把它接进段落。点开一枚卡片看全文。</p>' +
+      readSplitHTML() +
       '<p class="mat-source-note">引文以原文为准；“概括/转述”不是直接引语。示范段只供拆解，请自己重写。</p>' +
       '<div class="mat-filters">' +
       D.cats.map(function (k) {
@@ -346,6 +384,222 @@
       '</section>' +
       footerHTML() +
       '</main>';
+  }
+
+  /* 素材库顶部：按主题读 / 按题目读，两条入口并列 */
+  function readSplitHTML() {
+    if (!T) return '';
+    var n = 0;
+    T.groups.forEach(function (g) { n += g.items.length; });
+    return (
+      '<div class="tp-read-split">' +
+      '<div class="tp-read-mode is-on">' +
+      '<b>按主题读</b><span>中华精神 · 古代 · 近代 · 当代，' + D.cards.length + ' 则</span>' +
+      '</div>' +
+      '<button type="button" class="tp-read-mode tp-read-mode--link" data-site-action="topic">' +
+      '<b>按题目读 <em>新</em></b><span>' + esc(T.title) + ' · ' + n + ' 条论据</span>' +
+      '</button>' +
+      '</div>'
+    );
+  }
+
+  /* ---------------- 一题多证（论题页） ---------------- */
+  function stanceHTML() {
+    return (
+      '<section class="tp-stance-sec">' +
+      '<div class="kicker">01 · 先选站位</div>' +
+      '<h2 class="sec-title">三种站法，用的是三套论据</h2>' +
+      '<p class="sec-lead">同一份材料，站的位置不同，要证明的东西就不同。先想清楚你要站在哪，再去挑材料——反过来做，材料就会把你拖着走。</p>' +
+      '<div class="tp-stance-grid">' +
+      T.stances.map(function (s) {
+        return (
+          '<article class="tp-stance-card" data-stance="' + esc(s.id) + '">' +
+          '<div class="tp-stance-head"><span class="tp-stance-seal">' + esc(s.seal) + '</span>' +
+          '<span class="tp-stance-en">' + esc(s.en) + '</span></div>' +
+          '<h3 class="tp-stance-name">' + esc(s.name) + '</h3>' +
+          '<p class="tp-stance-one">' + esc(s.one) + '</p>' +
+          '<ul class="tp-stance-points">' + s.points.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+          '</article>'
+        );
+      }).join('') +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function evItemHTML(it, gid, idx) {
+    return (
+      '<article class="tp-ev-item">' +
+      '<div class="tp-ev-item-head"><span class="tp-ev-type">' + esc(it.type) + '</span>' +
+      '<span class="tp-ev-src">' + esc(it.src) + '</span></div>' +
+      '<p class="tp-ev-text">' + esc(it.text) + '</p>' +
+      '<div class="tp-ev-body">' +
+      '<p class="tp-ev-proves"><b>它证明了什么</b>' + esc(it.proves) + '</p>' +
+      '<p class="tp-ev-use"><b>怎么接</b>' + esc(it.use) + '</p>' +
+      '</div>' +
+      '<div class="tp-ev-copy"><button type="button" class="tp-ev-copy-btn" data-site-action="copy-ev" data-g="' + esc(gid) + '" data-i="' + idx + '">复制这一段</button></div>' +
+      '</article>'
+    );
+  }
+
+  function evGroupHTML(g) {
+    var items = evType === 'all' ? g.items : g.items.filter(function (it) { return it.type === evType; });
+    if (!items.length) return '';
+    var st = null;
+    T.stances.forEach(function (s) { if (s.id === g.stance) st = s; });
+    return (
+      '<div class="tp-ev-group" data-group="' + esc(g.id) + '">' +
+      '<div class="tp-ev-group-head">' +
+      '<span class="tp-ev-claim-no">' + esc(g.id.replace('g', '')) + '</span>' +
+      '<div class="ev-claim-main">' +
+      '<div class="tp-ev-claim-top"><h3 class="tp-ev-claim">' + esc(g.claim) + '</h3>' +
+      '<span class="tp-ev-stance">' + (st ? esc(st.name) : '') + '</span></div>' +
+      '<p class="tp-ev-claim-lead">' + esc(g.lead) + '</p>' +
+      '</div>' +
+      '<span class="tp-ev-count">' + items.length + ' 条</span>' +
+      '</div>' +
+      '<div class="tp-ev-list">' + items.map(function (it) { return evItemHTML(it, g.id, g.items.indexOf(it)); }).join('') + '</div>' +
+      '</div>'
+    );
+  }
+
+  function evListHTML() {
+    var html = T.groups.map(evGroupHTML).join('');
+    return html || '<p class="tp-ev-empty">这一类暂时没有条目，换个筛选看看。</p>';
+  }
+
+  function evFiltersHTML() {
+    var order = ['名言', '史例', '案例', '理论', '类比'];
+    var types = ['all'];
+    T.groups.forEach(function (g) {
+      g.items.forEach(function (it) { if (types.indexOf(it.type) < 0) types.push(it.type); });
+    });
+    types.sort(function (a, b) {
+      if (a === 'all') return -1;
+      if (b === 'all') return 1;
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    return (
+      '<div class="tp-ev-filters">' +
+      types.map(function (t) {
+        var label = t === 'all' ? '全部' : t;
+        return '<button type="button" class="mat-filter' + (t === evType ? ' is-on' : '') + '" data-site-action="ev-filter" data-type="' + esc(t) + '">' + esc(label) + '</button>';
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  function topicLabHTML(l) {
+    var open = !!labOpen[l.id];
+    return (
+      '<article class="tp-lab' + (open ? ' is-open' : '') + '" data-lab="' + esc(l.id) + '">' +
+      '<h3 class="tp-lab-title">' + esc(l.title) + '</h3>' +
+      '<div class="tp-lab-bad"><span class="tp-lab-tag tp-lab-tag--bad">病段</span>' +
+      '<p>' + esc(l.bad) + '</p></div>' +
+      '<div class="tp-lab-actions">' +
+      '<button type="button" class="site-btn site-btn--ghost" data-site-action="lab-reveal" data-lab="' + esc(l.id) + '">' +
+      (open ? '收起诊断' : '先自己想想，再点开诊断') + '</button>' +
+      '</div>' +
+      '<div class="tp-lab-body">' +
+      '<div class="tp-lab-block"><span class="tp-lab-tag tp-lab-tag--diag">诊断</span><p>' + esc(l.diag) + '</p></div>' +
+      '<div class="tp-lab-block tp-lab-block--good"><span class="tp-lab-tag tp-lab-tag--good">修段</span><p>' + esc(l.good) + '</p>' +
+      '<p class="tp-lab-note">' + esc(l.note) + '</p></div>' +
+      '</div>' +
+      '</article>'
+    );
+  }
+
+  function topicHTML() {
+    var n = 0;
+    T.groups.forEach(function (g) { n += g.items.length; });
+    return topBarHTML() +
+      '<main class="site-main site-main--topic">' +
+      '<section class="tp-topic-head">' +
+      '<div class="mat-head-top">' +
+      '<button type="button" class="site-back" data-site-action="read"><span>←</span> 素材库</button>' +
+      '<span class="mat-count">第 ' + esc(T.no) + ' 期 · 一题多证</span>' +
+      '</div>' +
+      '<div class="kicker">' + esc(T.kicker) + '</div>' +
+      '<h1 class="mat-title">' + esc(T.title) + '</h1>' +
+      '<p class="sec-lead">' + esc(T.lead) + '</p>' +
+      '<div class="tp-prompt-card">' +
+      '<div class="tp-prompt-src">题目 · ' + esc(T.prompt.src) + '</div>' +
+      '<p class="tp-prompt-text">' + esc(T.prompt.text) + '</p>' +
+      '<p class="tp-prompt-ask">' + esc(T.prompt.ask) + '</p>' +
+      '</div>' +
+      '</section>' +
+      stanceHTML() +
+      '<section class="tp-ev-sec">' +
+      '<div class="kicker">02 · 论据库</div>' +
+      '<h2 class="sec-title">' + n + ' 条论据，按「它证明了什么」分类</h2>' +
+      '<p class="sec-lead">每条分三段：材料本身、它到底证明了什么、以及怎么把它接进段落。同一个道理，可以用一句古语，也可以用一件眼前的事——先认道理，再挑材料。</p>' +
+      evFiltersHTML() +
+      '<div id="tp-ev-list">' + evListHTML() + '</div>' +
+      '</section>' +
+      '<section class="tp-lab-sec">' +
+      '<div class="kicker">03 · 论证工坊</div>' +
+      '<h2 class="sec-title">同一段，改三遍</h2>' +
+      '<p class="sec-lead">下面三段都是真出现过的写法：材料没错，问题出在「接」的那一步。先读病段，自己想想哪里断了，再点开诊断。</p>' +
+      T.labs.map(topicLabHTML).join('') +
+      '</section>' +
+      '<section class="tp-method-sec">' +
+      '<div class="kicker">04 · 说理四法</div>' +
+      '<h2 class="sec-title">让论证成立的四件事</h2>' +
+      '<div class="tp-method-grid">' +
+      T.methods.map(function (m) {
+        return '<div class="tp-method-card"><span class="tp-method-no">' + esc(m.no) + '</span>' +
+          '<div><h3>' + esc(m.name) + '</h3><p>' + esc(m.text) + '</p></div></div>';
+      }).join('') +
+      '</div>' +
+      '<div class="tp-check-block">' +
+      '<h3 class="tp-check-title">写完自检 · 八条</h3>' +
+      '<p class="tp-check-lead">勾掉一条算一条，勾完还剩几条，就是这篇文章的风险点。</p>' +
+      '<div class="tp-check-list">' +
+      T.checks.map(function (c, i) {
+        return '<button type="button" class="tp-check-item' + (checked[i] ? ' is-on' : '') + '" data-site-action="check" data-idx="' + i + '">' +
+          '<span class="tp-check-box" aria-hidden="true"></span><span>' + esc(c) + '</span></button>';
+      }).join('') +
+      '</div>' +
+      '<div class="tp-check-count" id="tp-check-count">' + checkCountText() + '</div>' +
+      '</div>' +
+      '</section>' +
+      '<section class="tp-topic-next">' +
+      '<div class="tp-topic-next-in">' +
+      '<span class="tp-tn-kicker">还在长</span>' +
+      '<p>这不是为某一次作业单独做的一批材料。下一期接着收课堂分享里的论据，按同一张表归档：先认它证明了什么，再决定放哪一格。</p>' +
+      '</div></section>' +
+      '<section class="mat-cta">' +
+      '<p>论据备齐了，剩下的活是把它搭成一张图。</p>' +
+      '<button type="button" class="site-btn site-btn--primary" data-site-action="build">去构思台，自己搭 →</button>' +
+      '<button type="button" class="site-btn" data-site-action="read">回到十八则主题库</button>' +
+      '</section>' +
+      footerHTML() +
+      '</main>';
+  }
+
+  function checkCountText() {
+    var on = 0;
+    for (var k in checked) { if (checked[k]) on++; }
+    var left = T.checks.length - on;
+    return left === 0 ? '八条都过了，可以开始写。' : '还剩 ' + left + ' 条没过。';
+  }
+
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+        return;
+      }
+    } catch (e) { /* 落到下面的兜底 */ }
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e2) { /* ignore */ }
+    document.body.removeChild(ta);
   }
 
   /* ---------------- 配对小游戏 ---------------- */
@@ -402,7 +656,9 @@
     var app = document.getElementById('app');
     if (!app) return;
     document.body.classList.add('site-mode');
-    if (view === 'materials') {
+    if (view === 'topic' && T) {
+      app.innerHTML = '<div id="site-route">' + topicHTML() + '</div>';
+    } else if (view === 'materials') {
       if (!gameState) buildGame();
       app.innerHTML = '<div id="site-route">' + materialsHTML() + '</div>';
     } else {
@@ -411,9 +667,33 @@
     window.scrollTo(0, 0);
   }
 
+  /* 把当前视图写进地址栏（?view=topic / ?view=read），刷新与分享都能落回同一页。 */
+  function syncURL(v, push) {
+    try {
+      var q = new URLSearchParams(location.search);
+      if (v === 'topic') q.set('view', 'topic');
+      else if (v === 'materials') q.set('view', 'read');
+      else q.delete('view');
+      var s = q.toString();
+      var url = location.pathname + (s ? '?' + s : '');
+      if (push) history.pushState({ siteView: v }, '', url);
+      else history.replaceState({ siteView: v }, '', url);
+    } catch (err) { /* 无 history 环境时忽略 */ }
+  }
+
+  function viewFromURL() {
+    try {
+      var qv = new URLSearchParams(location.search).get('view');
+      if (qv === 'topic' && T) return 'topic';
+      if (qv === 'read') return 'materials';
+    } catch (err) { /* ignore */ }
+    return 'home';
+  }
+
   /* 交还给构思台：派发 hashchange，由 app.js 自己的 route() 重渲染。 */
   function goWorkshop() {
     view = 'workshop';
+    syncURL('workshop');
     document.body.classList.remove('site-mode');
     if (location.hash !== '#/workshop') {
       location.hash = '#/workshop';
@@ -422,8 +702,22 @@
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
 
-  /* 构思台页脚补一个「网站首页」入口（增量注入，不改源码）。 */
+  /* 构思台是原页面，本身没有回站入口：在顶部补一个「← 网站首页」，
+     页脚再留一个文字入口兜底（只注入，不改原模板）。 */
   function injectHomeEntry() {
+    var mast = document.querySelector('.masthead .masthead-inner');
+    if (mast && !mast.querySelector('.site-home-btn')) {
+      var back = document.createElement('a');
+      back.className = 'site-home-btn';
+      back.href = '#';
+      back.dataset.siteAction = 'home';
+      back.title = '回到网站首页';
+      back.textContent = '← 网站首页';
+      var anchor = mast.querySelector('.header-library');
+      if (anchor) mast.insertBefore(back, anchor);
+      else mast.appendChild(back);
+    }
+
     var foot = document.querySelector('.site-foot .foot-right');
     if (!foot) return;
     if (foot.querySelector('.site-home-entry')) return;
@@ -453,7 +747,8 @@
     if (action === 'home') {
       e.preventDefault();
       view = 'home';
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (err) { /* ignore */ }
+      document.body.classList.add('site-mode');
+      syncURL('home', true);
       mount();
       return;
     }
@@ -461,7 +756,67 @@
     if (action === 'read') {
       view = 'materials';
       gameState = null;
+      document.body.classList.add('site-mode');
+      syncURL('materials', true);
       mount();
+      return;
+    }
+
+    if (action === 'topic') {
+      view = 'topic';
+      evType = 'all';
+      syncURL('topic', true);
+      mount();
+      return;
+    }
+
+    if (action === 'ev-filter') {
+      evType = el.dataset.type;
+      var evBox = document.getElementById('tp-ev-list');
+      if (evBox) evBox.innerHTML = evListHTML();
+      document.querySelectorAll('.tp-ev-filters .mat-filter').forEach(function (b) {
+        b.classList.toggle('is-on', b.dataset.type === evType);
+      });
+      return;
+    }
+
+    if (action === 'lab-reveal') {
+      var lid = el.dataset.lab;
+      labOpen[lid] = !labOpen[lid];
+      var labEl = document.querySelector('.tp-lab[data-lab="' + lid + '"]');
+      if (labEl) {
+        labEl.classList.toggle('is-open', !!labOpen[lid]);
+        el.textContent = labOpen[lid] ? '收起诊断' : '先自己想想，再点开诊断';
+      }
+      return;
+    }
+
+    if (action === 'copy-ev') {
+      var grp = null;
+      T.groups.forEach(function (x) { if (x.id === el.dataset.g) grp = x; });
+      if (!grp) return;
+      var item = grp.items[Number(el.dataset.i)];
+      if (!item) return;
+      var payload = '【素材】' + item.text + '\n【出处】' + item.src +
+        '\n【它证明了什么】' + item.proves + '\n【怎么接】' + item.use;
+      copyText(payload);
+      var oldText = el.textContent;
+      el.textContent = '已复制';
+      el.classList.add('is-done');
+      setTimeout(function () {
+        el.textContent = oldText;
+        el.classList.remove('is-done');
+      }, 1500);
+      return;
+    }
+
+    if (action === 'check') {
+      var ci = el.dataset.idx;
+      checked[ci] = !checked[ci];
+      el.classList.toggle('is-on', !!checked[ci]);
+      saveChecks();
+      var cc = document.getElementById('tp-check-count');
+      if (cc) cc.textContent = checkCountText();
       return;
     }
 
@@ -558,13 +913,34 @@
     if (gameState) gameState.msg = text;
   }
 
-  /* 初始：深链接直接保留构思台 / 教师入口，其余才接管为首页。 */
+  /* 浏览器的后退/前进：跟着地址栏回到对应的一页；构思台的 hash 路由交给 app.js。 */
+  window.addEventListener('popstate', function () {
+    var h = location.hash;
+    if (h.indexOf('#/') === 0) {
+      /* 回到构思台/设置页：把站点外皮撤掉，交给 app.js 自己的路由 */
+      document.body.classList.remove('site-mode');
+      return;
+    }
+    var v = viewFromURL();
+    if (v === view) return;
+    view = v;
+    gameState = null;
+    document.body.classList.add('site-mode');
+    mount();
+  });
+
+  /* 初始：深链接直接保留构思台 / 教师入口；?view=topic / ?view=read 落到对应页面；其余接管为首页。 */
   if (location.hash === '#/workshop' || location.hash === '#/admin') {
     view = 'workshop';
     document.body.classList.remove('site-mode');
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   } else {
-    view = 'home';
+    try {
+      var qv = new URLSearchParams(location.search).get('view');
+      if (qv === 'topic' && T) view = 'topic';
+      else if (qv === 'read') view = 'materials';
+    } catch (e) { /* ignore */ }
+    view = view === 'topic' || view === 'materials' ? view : 'home';
     mount();
   }
   injectHomeEntry();
