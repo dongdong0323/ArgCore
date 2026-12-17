@@ -15,7 +15,7 @@
   if (!D) return;
 
   var THEME_KEY = 'argument-workshop-theme';
-  var view = 'home';            // home | materials | topic | workshop
+  var view = 'home';            // home | materials | topic | share | workshop
   var cat = 'all';
   var gameState = null;
 
@@ -26,6 +26,18 @@
   var labOpen = {};             // { labId: true } 已揭晓诊断的工坊
   var CHECK_KEY = 'argument-workshop-topic-checks-' + (T ? T.id : 'x');
   var checked = loadChecks();
+
+  /* 通用素材池（课前分享） */
+  var SH = window.ArgShares || null;
+  var shareCat = 'all';
+  var shareOpen = {};           // { itemId: true } 已展开的素材卡
+
+  function shareCount() {
+    var n = 0;
+    if (!SH) return 0;
+    SH.groups.forEach(function (g) { n += g.items.length; });
+    return n;
+  }
 
   function loadChecks() {
     try {
@@ -97,7 +109,7 @@
       '<button type="button" class="site-btn site-btn--primary" data-site-action="read">先读十八则素材 <span>→</span></button>' +
       '<button type="button" class="site-btn" data-site-action="build">自己搭一张图</button>' +
       '</div>' +
-      '<div class="hero-hint">往下滚，看清我们在解决什么问题 ↓</div>' +
+      '<div class="hero-hint">往下滚：两个专题、两条路，都在这一屏开外 ↓</div>' +
       '</section>'
     );
   }
@@ -107,7 +119,7 @@
     return (
       '<section class="sec" id="site-pain">' +
       '<div class="sec-inner">' +
-      '<div class="kicker">01 · 我们要解决什么</div>' +
+      '<div class="kicker">03 · 我们要解决什么</div>' +
       '<h2 class="sec-title">' + esc(intro.painsTitle) + '</h2>' +
       '<p class="sec-lead">' + esc(intro.painsLead) + '</p>' +
       '<div class="pain-grid">' +
@@ -154,9 +166,9 @@
   function peekHTML() {
     var picks = D.cards.slice(0, 3);
     return (
-      '<section class="sec" id="site-peek">' +
+      '<section class="sec sec--alt" id="site-peek">' +
       '<div class="sec-inner">' +
-      '<div class="kicker">03 · 素材卡长什么样</div>' +
+      '<div class="kicker">04 · 素材卡长什么样</div>' +
       '<h2 class="sec-title">每张卡都不只给故事，还给「怎么接」</h2>' +
       '<p class="sec-lead">十八则素材，覆盖中华精神、古代中国、近代中国、当代与科技。随便抽三张看看。</p>' +
       '<div class="peek-grid">' +
@@ -179,9 +191,9 @@
   function howHTML() {
     var intro = D.intro;
     return (
-      '<section class="sec sec--alt" id="site-how">' +
+      '<section class="sec" id="site-how">' +
       '<div class="sec-inner">' +
-      '<div class="kicker">04 · 怎么用</div>' +
+      '<div class="kicker">05 · 怎么用</div>' +
       '<h2 class="sec-title">' + esc(intro.useTitle) + '</h2>' +
       '<div class="use-grid">' +
       intro.uses.map(function (u) {
@@ -212,20 +224,51 @@
     );
   }
 
-  /* 首页窄带：一题多证（不抢主视觉，只留一个入口） */
-  function topicStripHTML() {
-    if (!T) return '';
-    var n = 0;
-    T.groups.forEach(function (g) { n += g.items.length; });
+  /* 首页专题区：一题多证 + 课前分享素材池，两个入口并排放在首屏之后第一屏。
+     之前是压在「痛点—两条路」后面的一条窄带，手机上要滑四五下才看得到，这一版提到最前。 */
+  function topicsHTML() {
+    var tn = 0;
+    if (T) T.groups.forEach(function (g) { tn += g.items.length; });
+    var sn = shareCount();
+    var topicCard = T ? (
+      '<article class="sp-topic-card">' +
+      '<div class="sp-topic-head"><span class="sp-topic-seal">证</span>' +
+      '<span class="sp-topic-en">ONE PROMPT · MANY PROOFS</span></div>' +
+      '<h3 class="sp-topic-name">善行银行 · 一题多证</h3>' +
+      '<p class="sp-topic-text">同一道题，' + tn + ' 条论据按「它证明了什么」归成六组。先选站位，再去挑材料，最后照着「怎么接」写出过渡。</p>' +
+      '<ul class="sp-topic-meta">' +
+      '<li><b>' + tn + '</b> 条论据</li>' +
+      '<li><b>3</b> 种站位</li>' +
+      '<li><b>6</b> 组可用分论点</li>' +
+      '</ul>' +
+      '<button type="button" class="site-btn site-btn--primary sp-topic-cta" data-site-action="topic">进去看这一题 →</button>' +
+      '</article>'
+    ) : '';
+
+    var shareCard = SH ? (
+      '<article class="sp-topic-card">' +
+      '<div class="sp-topic-head"><span class="sp-topic-seal">攒</span>' +
+      '<span class="sp-topic-en">EVERYDAY MATERIALS</span></div>' +
+      '<h3 class="sp-topic-name">课前分享 · 通用素材池</h3>' +
+      '<p class="sp-topic-text">' + esc(SH.meta.sub) + '，' + sn + ' 则人物素材，按立意归成 ' + SH.cats.length + ' 类。每则都给了能证明什么、怎么接，复制就能改。</p>' +
+      '<ul class="sp-topic-meta">' +
+      '<li><b>' + sn + '</b> 则素材</li>' +
+      '<li><b>' + SH.cats.length + '</b> 类立意</li>' +
+      '<li><b>1</b> 句示范衔接</li>' +
+      '</ul>' +
+      '<button type="button" class="site-btn sp-topic-cta" data-site-action="share">翻这个素材池 →</button>' +
+      '</article>'
+    ) : '';
+
+    if (!topicCard && !shareCard) return '';
+
     return (
-      '<section class="tp-topic-strip">' +
-      '<div class="tp-topic-strip-in">' +
-      '<div class="ts-main">' +
-      '<div class="tp-ts-kicker">新上线 · 一题多证</div>' +
-      '<h3 class="tp-ts-title">' + esc(T.title) + '</h3>' +
-      '<p class="tp-ts-lead">同一道题，' + n + ' 条论据按「它证明了什么」归好了类，每条都标了怎么接进段落。</p>' +
-      '</div>' +
-      '<button type="button" class="site-btn tp-ts-btn" data-site-action="topic">进去看 →</button>' +
+      '<section class="sec" id="site-topics">' +
+      '<div class="sec-inner">' +
+      '<div class="kicker">01 · 两个专题</div>' +
+      '<h2 class="sec-title">一道题怎么证透，一年素材怎么攒</h2>' +
+      '<p class="sec-lead">左边是「一道题的多条路」，右边是「许多题的同一批人」。两个入口都在这里，不用往下翻。</p>' +
+      '<div class="sp-topic-grid">' + topicCard + shareCard + '</div>' +
       '</div></section>'
     );
   }
@@ -233,7 +276,7 @@
   function homeHTML() {
     return topBarHTML() +
       '<main class="site-main">' +
-      heroHTML() + painHTML() + pathsHTML() + topicStripHTML() + peekHTML() + howHTML() + footerHTML() +
+      heroHTML() + topicsHTML() + pathsHTML() + painHTML() + peekHTML() + howHTML() + footerHTML() +
       '</main>';
   }
 
@@ -375,8 +418,8 @@
       }).join('') +
       '</div>' +
       '</section>' +
-      labHTML() +
       '<section class="mat-grid" id="mat-grid">' + cards.map(cardHTML).join('') + '</section>' +
+      labHTML() +
       gameHTML() +
       '<section class="mat-cta">' +
       '<p>读完这些，轮到你自己搭一张了。</p>' +
@@ -386,21 +429,143 @@
       '</main>';
   }
 
-  /* 素材库顶部：按主题读 / 按题目读，两条入口并列 */
+  /* 素材库顶部三条入口：按主题读 / 按题目读 / 按人物读（课前分享）。
+     三条并列放在标题正下方，谁都不用往下翻。 */
   function readSplitHTML() {
-    if (!T) return '';
     var n = 0;
-    T.groups.forEach(function (g) { n += g.items.length; });
+    if (T) T.groups.forEach(function (g) { n += g.items.length; });
+    var topicBtn = T ? (
+      '<button type="button" class="tp-read-mode tp-read-mode--link" data-site-action="topic">' +
+      '<b>按题目读 <em>证</em></b><span>' + esc(T.title) + ' · ' + n + ' 条论据</span>' +
+      '</button>'
+    ) : '';
+    var shareBtn = SH ? (
+      '<button type="button" class="tp-read-mode tp-read-mode--link" data-site-action="share">' +
+      '<b>按人物读 <em>攒</em></b><span>课前分享 · ' + shareCount() + ' 则人物素材</span>' +
+      '</button>'
+    ) : '';
     return (
-      '<div class="tp-read-split">' +
+      '<div class="tp-read-split tp-read-split--three">' +
       '<div class="tp-read-mode is-on">' +
       '<b>按主题读</b><span>中华精神 · 古代 · 近代 · 当代，' + D.cards.length + ' 则</span>' +
       '</div>' +
-      '<button type="button" class="tp-read-mode tp-read-mode--link" data-site-action="topic">' +
-      '<b>按题目读 <em>新</em></b><span>' + esc(T.title) + ' · ' + n + ' 条论据</span>' +
-      '</button>' +
+      topicBtn + shareBtn +
       '</div>'
     );
+  }
+
+  /* ---------------- 通用素材池（课前分享） ---------------- */
+  function catById(id) {
+    var hit = null;
+    if (!SH) return hit;
+    SH.cats.forEach(function (c) { if (c.id === id) hit = c; });
+    return hit;
+  }
+
+  function shareItemHTML(it, no) {
+    var open = !!shareOpen[it.id];
+    return (
+      '<article class="sp-item' + (open ? ' is-open' : '') + '" data-sp="' + esc(it.id) + '">' +
+      '<button type="button" class="sp-item-head" data-site-action="toggle-share" data-id="' + esc(it.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+      '<span class="sp-no">' + no + '</span>' +
+      '<span class="sp-head-main">' +
+      '<span class="sp-tags">' + it.tags.map(function (t) { return '<i>#' + esc(t) + '</i>'; }).join('') + '</span>' +
+      '<span class="sp-title"><b>' + esc(it.who) + '</b>' + esc(it.title) + '</span>' +
+      '<span class="sp-hook">' + esc(it.hook) + '</span>' +
+      '</span>' +
+      '<span class="sp-plus" aria-hidden="true">' + (open ? '−' : '+') + '</span>' +
+      '</button>' +
+      '<div class="sp-body">' +
+      '<div class="sp-block"><div class="sp-label">故事梗概</div><p class="sp-story">' + esc(it.story) + '</p></div>' +
+      '<div class="sp-block"><div class="sp-label">它能证明什么</div><ul class="sp-proves">' +
+      it.proves.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') +
+      '</ul></div>' +
+      '<div class="sp-block"><div class="sp-label">怎么接进去</div><p class="sp-bridge">' + esc(it.bridge) + '</p></div>' +
+      (it.cross ? '<p class="sp-cross">这一条也可以直接放进「善行银行」那一题的论据库。</p>' : '') +
+      '<div class="sp-actions">' +
+      '<button type="button" class="sp-copy" data-site-action="copy-share" data-id="' + esc(it.id) + '">复制这一段</button>' +
+      '<span class="sp-src">来源：' + esc(SH.meta.src) + '</span>' +
+      '</div>' +
+      '</div></article>'
+    );
+  }
+
+  function shareGroupsHTML() {
+    var groups = SH.groups.filter(function (g) { return shareCat === 'all' || g.id === shareCat; });
+    var no = 0;
+    return groups.map(function (g) {
+      var c = catById(g.id) || { name: g.id, en: '', lead: '' };
+      var items = g.items.map(function (it) {
+        no += 1;
+        return shareItemHTML(it, (no < 10 ? '0' : '') + no);
+      }).join('');
+      return (
+        '<section class="sp-group" data-cat="' + esc(g.id) + '">' +
+        '<div class="sp-group-head">' +
+        '<div class="sp-group-title"><span class="sp-group-en">' + esc(c.en) + '</span>' +
+        '<h2>' + esc(c.name) + '</h2></div>' +
+        '<span class="sp-group-count">' + g.items.length + ' 则</span>' +
+        '</div>' +
+        '<p class="sp-group-lead">' + esc(c.lead) + '</p>' +
+        '<div class="sp-list">' + items + '</div>' +
+        '</section>'
+      );
+    }).join('');
+  }
+
+  function shareNotesHTML() {
+    if (!SH || !SH.notes) return '';
+    var n = SH.notes;
+    return (
+      '<section class="sp-notes">' +
+      '<div class="kicker">' + esc(n.kicker) + '</div>' +
+      '<h2 class="sec-title sec-title--sm">' + esc(n.title) + '</h2>' +
+      '<p class="sec-lead">' + esc(n.lead) + '</p>' +
+      '<div class="sp-note-grid">' +
+      n.items.map(function (x) {
+        return (
+          '<article class="sp-note-card">' +
+          '<h3>' + esc(x.q) + '</h3>' +
+          '<p>' + esc(x.a) + '</p>' +
+          '<p class="sp-note-tip">' + esc(x.tip) + '</p>' +
+          '</article>'
+        );
+      }).join('') +
+      '</div></section>'
+    );
+  }
+
+  function shareHTML() {
+    if (!SH) return homeHTML();
+    var m = SH.meta;
+    return topBarHTML() +
+      '<main class="site-main site-main--read">' +
+      '<section class="mat-head">' +
+      '<div class="mat-head-top">' +
+      '<button type="button" class="site-back" data-site-action="read"><span>←</span> 素材库</button>' +
+      '<span class="mat-count">' + shareCount() + ' 则 · ' + SH.cats.length + ' 类</span>' +
+      '</div>' +
+      '<div class="kicker">SHARE · 课前分享素材池</div>' +
+      '<h1 class="mat-title">' + esc(m.title) + '：' + shareCount() + ' 则人物素材，按立意归好类</h1>' +
+      '<p class="sec-lead">' + esc(m.lead) + '</p>' +
+      '<p class="mat-source-note">来源：' + esc(m.src) + '（' + esc(m.span) + '）。只整理故事与用法，不记分享者姓名，也不带当堂点评。</p>' +
+      '<ul class="sp-rules">' + m.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' +
+      '<div class="mat-filters">' +
+      '<button type="button" class="mat-filter' + (shareCat === 'all' ? ' is-on' : '') + '" data-site-action="share-filter" data-cat="all">全部</button>' +
+      SH.cats.map(function (c) {
+        return '<button type="button" class="mat-filter' + (shareCat === c.id ? ' is-on' : '') + '" data-site-action="share-filter" data-cat="' + esc(c.id) + '">' + esc(c.name) + '</button>';
+      }).join('') +
+      '</div>' +
+      '</section>' +
+      '<div id="sp-list-box">' + shareGroupsHTML() + '</div>' +
+      shareNotesHTML() +
+      '<section class="mat-cta">' +
+      '<p>素材找够了，就去把它接成一段话。</p>' +
+      '<button type="button" class="site-btn site-btn--primary" data-site-action="build">去构思台搭一张图 →</button>' +
+      (T ? '<button type="button" class="site-btn" data-site-action="topic">看善行银行怎么一题多证</button>' : '') +
+      '</section>' +
+      footerHTML() +
+      '</main>';
   }
 
   /* ---------------- 一题多证（论题页） ---------------- */
@@ -661,6 +826,8 @@
     } else if (view === 'materials') {
       if (!gameState) buildGame();
       app.innerHTML = '<div id="site-route">' + materialsHTML() + '</div>';
+    } else if (view === 'share' && SH) {
+      app.innerHTML = '<div id="site-route">' + shareHTML() + '</div>';
     } else {
       app.innerHTML = '<div id="site-route">' + homeHTML() + '</div>';
     }
@@ -673,6 +840,7 @@
       var q = new URLSearchParams(location.search);
       if (v === 'topic') q.set('view', 'topic');
       else if (v === 'materials') q.set('view', 'read');
+      else if (v === 'share') q.set('view', 'share');
       else q.delete('view');
       var s = q.toString();
       var url = location.pathname + (s ? '?' + s : '');
@@ -686,6 +854,7 @@
       var qv = new URLSearchParams(location.search).get('view');
       if (qv === 'topic' && T) return 'topic';
       if (qv === 'read') return 'materials';
+      if (qv === 'share' && SH) return 'share';
     } catch (err) { /* ignore */ }
     return 'home';
   }
@@ -767,6 +936,56 @@
       evType = 'all';
       syncURL('topic', true);
       mount();
+      return;
+    }
+
+    if (action === 'share') {
+      view = 'share';
+      document.body.classList.add('site-mode');
+      syncURL('share', true);
+      mount();
+      return;
+    }
+
+    if (action === 'share-filter') {
+      shareCat = el.dataset.cat;
+      var spBox = document.getElementById('sp-list-box');
+      if (spBox) spBox.innerHTML = shareGroupsHTML();
+      document.querySelectorAll('.mat-filter[data-site-action="share-filter"]').forEach(function (b) {
+        b.classList.toggle('is-on', b.dataset.cat === shareCat);
+      });
+      return;
+    }
+
+    if (action === 'toggle-share') {
+      var sid = el.dataset.id;
+      shareOpen[sid] = !shareOpen[sid];
+      var spCard = document.querySelector('.sp-item[data-sp="' + sid + '"]');
+      if (spCard) {
+        spCard.classList.toggle('is-open', !!shareOpen[sid]);
+        el.setAttribute('aria-expanded', shareOpen[sid] ? 'true' : 'false');
+        var plus = el.querySelector('.sp-plus');
+        if (plus) plus.textContent = shareOpen[sid] ? '−' : '+';
+      }
+      return;
+    }
+
+    if (action === 'copy-share') {
+      var picked = null;
+      if (SH) {
+        SH.groups.forEach(function (g) {
+          g.items.forEach(function (it) { if (it.id === el.dataset.id) picked = it; });
+        });
+      }
+      if (!picked) return;
+      copyText('【素材】' + picked.who + '：' + picked.story +
+        '\n【它证明了什么】' + picked.proves[0] +
+        '\n【怎么接】' + picked.bridge +
+        '\n【出处】' + SH.meta.src);
+      var oldTxt = el.textContent;
+      el.textContent = '已复制';
+      el.classList.add('is-done');
+      setTimeout(function () { el.textContent = oldTxt; el.classList.remove('is-done'); }, 1500);
       return;
     }
 
@@ -939,8 +1158,9 @@
       var qv = new URLSearchParams(location.search).get('view');
       if (qv === 'topic' && T) view = 'topic';
       else if (qv === 'read') view = 'materials';
+      else if (qv === 'share' && SH) view = 'share';
     } catch (e) { /* ignore */ }
-    view = view === 'topic' || view === 'materials' ? view : 'home';
+    view = view === 'topic' || view === 'materials' || view === 'share' ? view : 'home';
     mount();
   }
   injectHomeEntry();

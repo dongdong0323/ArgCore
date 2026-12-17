@@ -12,4 +12,6 @@ import '../argument-workshop/assets/feedback-view.js';
 import '../argument-workshop/assets/site-data.js';
 /* 一题多证：按题目归档论据（先接 site-view，再由它渲染）。 */
 import '../argument-workshop/assets/topic-data.js';
+/* 通用素材池：高一 12 班课前分享的人物素材，按立意话题归组。 */
+import '../argument-workshop/assets/share-data.js';
 import '../argument-workshop/assets/site-view.js';
