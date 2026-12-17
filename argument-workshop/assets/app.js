@@ -1504,9 +1504,15 @@
   }
 
   function rubricEditorHTML() {
+    const exemplars = (window.ArgExemplars && Array.isArray(window.ArgExemplars.essays)) ? window.ArgExemplars.essays : [];
     return (
       '<section class="admin-section rubric-editor">' +
       '<div class="admin-section-head"><h3>课堂评分标准</h3><div class="rubric-actions"><button type="button" class="btn btn-ghost btn-mini" data-action="copy-rubric-link">复制课堂链接</button><button type="button" class="btn btn-primary btn-mini" data-action="save-rubric">保存标准</button></div></div>' +
+      (exemplars.length
+        ? '<label class="rubric-field">一类文范文库（' + exemplars.length + ' 篇，已匿名）<select id="rubric-sample-pick"><option value="">选择一篇作为快速定档参考……</option>' + exemplars.map(function (e) {
+            return '<option value="' + esc(e.id) + '">' + esc(e.title) + '</option>';
+          }).join('') + '</select></label>'
+        : '') +
       '<label class="rubric-field">范文<textarea id="rubric-sample" rows="6" placeholder="粘贴一篇教师范文……">' + esc(rubric.sample || '') + '</textarea></label>' +
       '<div class="rubric-bands">' + rubric.bands.map(function (b, i) {
         return '<div class="rubric-band">' +
@@ -2195,6 +2201,16 @@
 
   document.addEventListener('change', function (e) {
     const target = e.target;
+    if (target.id === 'rubric-sample-pick') {
+      const list = (window.ArgExemplars && window.ArgExemplars.essays) || [];
+      const item = list.find(function (e) { return e.id === target.value; });
+      const sample = document.getElementById('rubric-sample');
+      if (item && sample) {
+        sample.value = item.paragraphs.join('\n\n');
+        sample.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
     if (target.id === 'backup-file') {
       const file = target.files && target.files[0];
       importBackupFile(file);
