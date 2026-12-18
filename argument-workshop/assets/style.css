@@ -3387,3 +3387,43 @@ html[data-theme="light"] .rubric-field select { background: #fff; border-color: 
   .argument-branches { padding-left: 16px; }
   .argument-branch::before { left: -14px; }
 }
+
+/* ============ 手工搭图：论证结构（替代横向思维导图） ============ */
+.board-panel--structure { overflow: visible; }
+.arg-editor { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.arg-block {
+  padding: 11px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.arg-block-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.arg-block-head span { color: var(--ink-faint); font-family: var(--sans); font-size: 9px; letter-spacing: .08em; }
+.arg-block-head b { color: var(--ink); font-family: var(--serif); font-size: 14px; letter-spacing: .03em; }
+.arg-block-head small { color: var(--ink-faint); font-size: 10px; }
+.arg-block-body .node-card { cursor: grab; }
+.arg-claim-slot { min-height: 48px; }
+.arg-claim-slot .claim-empty { min-height: 48px; display: grid; place-items: center; border-radius: 10px; }
+.arg-reason-list { display: flex; flex-direction: column; gap: 8px; }
+.arg-branch {
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  gap: 12px;
+  align-items: start;
+  padding: 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.arg-branch-reason, .arg-branch-evidence { min-width: 0; width: auto; }
+.arg-branch-reason .node-card { width: 100%; }
+.arg-branch-evidence { display: flex; flex-direction: column; gap: 6px; }
+.arg-branch-evidence .node-card { width: 100%; }
+.arg-empty { padding: 18px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--ink-faint); font-size: 10.5px; line-height: 1.7; text-align: center; }
+.arg-block--pools .board-trays { margin-top: 0; }
+.arg-block--pools .board-pool { background: rgba(255, 255, 255, 0.02); }
+.pool-empty { display: block; padding: 8px 2px; color: var(--ink-faint); font-size: 9.5px; }
+@media (max-width: 760px) {
+  .arg-branch { grid-template-columns: 1fr; gap: 8px; }
+  .arg-block { padding: 10px; }
+}

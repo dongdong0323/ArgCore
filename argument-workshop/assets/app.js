@@ -425,7 +425,6 @@
     }
     document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId && !ui.editingNodeId && !ui.reportOpen);
     requestAnimationFrame(function () {
-      drawLinks();
       positionSelectionBar();
       positionReportDock();
       animateCardPositions(prevRects);
@@ -462,66 +461,6 @@
     dock.style.left = r.left + 'px';
     dock.style.width = r.width + 'px';
     dock.style.bottom = '16px';
-  }
-
-  function drawLinks() {
-    const board = document.querySelector('.board-panel');
-    if (!board) return;
-    const canvas = board.querySelector('.mindmap-canvas');
-    const svg = board.querySelector('.board-links');
-    if (!canvas || !svg) return;
-    const br = canvas.getBoundingClientRect();
-    const width = canvas.scrollWidth;
-    const height = canvas.scrollHeight;
-    const paths = [];
-    const mobile = window.innerWidth <= 760;
-    const point = function (el, side) {
-      const r = el.getBoundingClientRect();
-      if (side === 'top' || side === 'bottom') {
-        return {
-          x: r.left - br.left + r.width / 2,
-          y: (side === 'bottom' ? r.bottom : r.top) - br.top
-        };
-      }
-      return {
-        x: (side === 'right' ? r.right : r.left) - br.left,
-        y: r.top - br.top + r.height / 2
-      };
-    };
-    const line = function (a, b, cls, label) {
-      let d;
-      if (mobile) {
-        const dy = Math.max(14, Math.abs(b.y - a.y) * 0.38);
-        d = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + (a.y + dy) + ', ' + b.x + ' ' + (b.y - dy) + ', ' + b.x + ' ' + b.y;
-      } else {
-        const dx = Math.max(28, Math.abs(b.x - a.x) * 0.42);
-        const dir = b.x >= a.x ? 1 : -1;
-        d = 'M' + a.x + ' ' + a.y + ' C' + (a.x + dir * dx) + ' ' + a.y + ', ' + (b.x - dir * dx) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
-      }
-      const marker = cls === 'link-claim' ? 'arrow-claim' : 'arrow-evidence';
-      paths.push('<path class="' + cls + '" d="' + d + '" marker-end="url(#' + marker + ')"/>');
-      paths.push('<circle class="' + cls + '-dot" cx="' + b.x + '" cy="' + b.y + '" r="2"/>');
-      if (label) {
-        paths.push('<text class="link-label" x="' + ((a.x + b.x) / 2) + '" y="' + ((a.y + b.y) / 2 - 5) + '">' + esc(label) + '</text>');
-      }
-    };
-    const claim = canvas.querySelector('.mindmap-root .node-card.type-claim');
-    const branches = Array.prototype.slice.call(canvas.querySelectorAll('.mindmap-branch'));
-    branches.forEach(function (branch) {
-      const reason = branch.querySelector('.branch-reason .node-card.type-reason');
-      if (!reason) return;
-      if (claim) line(point(reason, mobile ? 'top' : 'left'), point(claim, mobile ? 'bottom' : 'right'), 'link-claim', reason.getAttribute('data-relation') || '理由');
-      Array.prototype.slice.call(branch.querySelectorAll('.branch-evidence .node-card')).forEach(function (ev) {
-        line(point(ev, mobile ? 'top' : 'left'), point(reason, mobile ? 'bottom' : 'right'), 'link-evidence', ev.getAttribute('data-relation') || '论据');
-      });
-    });
-    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-    svg.setAttribute('width', width);
-    svg.setAttribute('height', height);
-    svg.innerHTML = '<defs>' +
-      '<marker id="arrow-claim" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b44936"/></marker>' +
-      '<marker id="arrow-evidence" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b8844f"/></marker>' +
-      '</defs>' + paths.join('');
   }
 
   function reportDockHTML() {
@@ -603,8 +542,8 @@
         ? '<div class="ev-targets">' + wsReasons(ws).map(function (r, i) {
             return '<label class="ev-check"><input type="checkbox" data-evidence-target="' + r.id + '"' + (ui.evidenceUseTargets.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论点 ' + (i + 1) + ' · ' + esc(r.text.slice(0, 28)) + '</span></label>';
           }).join('') + '</div>'
-        : '<p class="ev-empty">还没有分论点。先在思路图里建一条。</p>') +
-      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use-save">加入思路图</button><button type="button" class="ev-btn" data-action="evidence-use-cancel">取消</button></div>' +
+        : '<p class="ev-empty">还没有分论点。先在论证结构里建一条。</p>') +
+      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use-save">加入论证结构</button><button type="button" class="ev-btn" data-action="evidence-use-cancel">取消</button></div>' +
       '</div>'
     );
   }
@@ -646,7 +585,7 @@
             ? '<div class="ev-claims">' + reasons.map(function (r, i) {
                 return '<label class="ev-check"><input type="checkbox" data-evidence-claim="' + r.id + '"' + (ui.evidenceSelected.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论点 ' + (i + 1) + ' · ' + esc(r.text) + '</span></label>';
               }).join('') + '</div>'
-            : '<p class="ev-empty">先在思路图里建分论点，再来找论据。</p>') +
+            : '<p class="ev-empty">先在论证结构里建分论点，再来找论据。</p>') +
           '<label class="ev-query-label">你想证明什么？<textarea id="evidence-query" rows="2" placeholder="例如：需要一项关于……的数据，或一个真实案例">' + esc(ui.evidenceQuery) + '</textarea></label>' +
           '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-find">生成检索方向</button><button type="button" class="ev-btn" data-action="evidence-add-form">手动录入论据</button></div>' +
           '<p class="ev-warning">助手不编造论据；来源需自己核对。</p>' +
@@ -1157,7 +1096,7 @@
 
   function applyArticleAnalysis(a) {
     if (!a || !a.claim) return;
-    if (S.workshop && S.workshop.mode && !confirm('从文章梳理会替换当前聊天和思路图，确定吗？')) return;
+    if (S.workshop && S.workshop.mode && !confirm('从文章梳理会替换当前聊天和论证结构，确定吗？')) return;
     const nodes = [];
     const claimId = wsId('n');
     const claimNode = {
@@ -1202,7 +1141,7 @@
     future = [];
     save();
     render();
-    toast('已按 Toulmin 生成思维导图。');
+    toast('已按 Toulmin 生成论证图。');
   }
 
   function mermaidSafe(text) {
@@ -1211,36 +1150,46 @@
 
   function mermaidForAnalysis(a, titleOverride) {
     if (!a || !a.claim) return '';
-    const lines = ['mindmap', '  root((' + mermaidSafe(titleOverride || a.title || '文章论证结构') + '))'];
-    lines.push('    中心论点');
-    lines.push('      claim["' + mermaidSafe((a.claim || {}).text || '') + '"]');
-    let evidenceNo = 0;
+    const lines = ['flowchart TB'];
+    lines.push('  C["中心论点：' + mermaidSafe((a.claim || {}).text || '') + '"]');
     const groups = groupReasons(a.reasons);
+    let evidenceNo = 0;
     groups.forEach(function (group, gi) {
-      lines.push('    g' + (gi + 1) + '["分论点' + (gi + 1) + ' · ' + mermaidSafe(group.section) + '"]');
+      const gid = 'G' + (gi + 1);
+      lines.push('  ' + gid + '["分论点' + (gi + 1) + ' · ' + mermaidSafe(group.section) + '"]');
+      lines.push('  C --> ' + gid);
       group.items.forEach(function (item) {
-        lines.push('      r' + (item.index + 1) + '["' + mermaidSafe(item.reason.text) + '"]');
+        const rid = 'R' + (item.index + 1);
+        lines.push('  ' + rid + '["' + mermaidSafe(item.reason.text) + '"]');
+        lines.push('  ' + gid + ' --> ' + rid);
         (a.evidence || []).filter(function (e) { return e.reasonIndex === item.index; }).forEach(function (e) {
           evidenceNo += 1;
-          lines.push('        e' + evidenceNo + '["' + mermaidSafe(e.text) + '"]');
+          const eid = 'E' + evidenceNo;
+          lines.push('  ' + eid + '["' + mermaidSafe(e.text) + '"]');
+          lines.push('  ' + rid + ' --> ' + eid);
         });
+        const w = (a.warrants || []).find(function (x) { return x.reasonIndex === item.index; });
+        if (w) {
+          const wid = 'W' + (item.index + 1);
+          lines.push('  ' + wid + '["隐含前提：' + mermaidSafe(w.text) + '"]');
+          lines.push('  ' + rid + ' -.-> ' + wid);
+        }
       });
     });
-    lines.push('    让步与反驳');
-    (a.counters || []).forEach(function (c, i) {
-      lines.push('      c' + (i + 1) + '["' + mermaidSafe((c.relation || '反驳') + '：' + c.text) + '"]');
-    });
-    lines.push('    结论与行动');
     const conclusion = a.conclusion || { text: (a.claim || {}).text || '', action: '' };
-    lines.push('      conclusion["' + mermaidSafe(conclusion.text || '') + '"]');
-    if (conclusion.action) lines.push('      action["' + mermaidSafe(conclusion.action) + '"]');
-    lines.push('    隐含前提');
-    (a.warrants || []).forEach(function (w, i) {
-      lines.push('      w' + (i + 1) + '["' + mermaidSafe(w.text) + '"]');
+    if (conclusion.text) {
+      lines.push('  J["结论与行动：' + mermaidSafe(conclusion.text) + (conclusion.action ? ' / ' + mermaidSafe(conclusion.action) : '') + '"]');
+      lines.push('  C --> J');
+    }
+    (a.counters || []).forEach(function (c, i) {
+      const cid = 'K' + (i + 1);
+      lines.push('  ' + cid + '["' + mermaidSafe((c.relation || '反驳') + '：' + c.text) + '"]');
+      lines.push('  C -.-> ' + cid);
     });
-    lines.push('    限定');
     (a.qualifiers || []).forEach(function (q, i) {
-      lines.push('      q' + (i + 1) + '["' + mermaidSafe(q) + '"]');
+      const qid = 'Q' + (i + 1);
+      lines.push('  ' + qid + '["限定：' + mermaidSafe(q) + '"]');
+      lines.push('  C -.-> ' + qid);
     });
     return lines.join('\n');
   }
@@ -1250,17 +1199,24 @@
     if (ws.articleAnalysis) return mermaidForAnalysis(ws.articleAnalysis, ws.title);
     const claim = wsClaim(ws);
     if (!claim) return '';
-    const lines = ['mindmap', '  root((' + mermaidSafe(claim.text) + '))'];
+    const lines = ['flowchart TB'];
+    lines.push('  C["中心论点：' + mermaidSafe(claim.text) + '"]');
     let evidenceNo = 0;
     wsReasons(ws).forEach(function (r, i) {
-      lines.push('    r' + (i + 1) + '["' + mermaidSafe(r.text) + '"]');
+      const rid = 'R' + (i + 1);
+      lines.push('  ' + rid + '["分论点' + (i + 1) + '：' + mermaidSafe(r.text) + '"]');
+      lines.push('  C --> ' + rid);
       wsEvidence(ws).filter(function (e) { return e.parentId === r.id; }).forEach(function (e) {
         evidenceNo += 1;
-        lines.push('      e' + evidenceNo + '["' + mermaidSafe(e.text) + '"]');
+        const eid = 'E' + evidenceNo;
+        lines.push('  ' + eid + '["' + mermaidSafe(e.text) + '"]');
+        lines.push('  ' + rid + ' --> ' + eid);
       });
     });
     ws.nodes.filter(function (n) { return n.type === 'counter'; }).forEach(function (n, i) {
-      lines.push('    c' + (i + 1) + '["' + mermaidSafe(n.text) + '"]');
+      const cid = 'K' + (i + 1);
+      lines.push('  ' + cid + '["质疑：' + mermaidSafe(n.text) + '"]');
+      lines.push('  C -.-> ' + cid);
     });
     return lines.join('\n');
   }
@@ -1410,7 +1366,7 @@
     );
   }
 
-  /* ---------------- 思路图 ---------------- */
+  /* ---------------- 论证结构 ------------------ */
   function boardHTML(ws) {
     if (ws.articleAnalysis) return articleBoardHTML(ws);
     const claim = wsClaim(ws);
@@ -1425,39 +1381,43 @@
       ? reasons.map(function (r, i) {
           const children = evidence.filter(function (e) { return e.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
           return (
-            '<div class="mindmap-branch" data-drop="attach" data-reason-id="' + r.id + '">' +
-            '<div class="branch-reason">' + nodeCardHTML(r, ws, i + 1) + '</div>' +
-            '<div class="branch-evidence">' +
+            '<div class="arg-branch" data-drop="attach" data-reason-id="' + r.id + '">' +
+            '<div class="arg-branch-reason">' + nodeCardHTML(r, ws, i + 1) + '</div>' +
+            '<div class="arg-branch-evidence">' +
             (children.length ? children.map(function (e) { return nodeCardHTML(e, ws, 0, r); }).join('') : '<div class="branch-drop">把论据拖到这里</div>') +
             '</div>' +
             '</div>'
           );
         }).join('')
-      : '';
-
+      : '<div class="arg-empty">还没有分论点。把想法池里的卡片拖到这里，或直接在右侧对构思助手说“因为……”。</div>';
     return (
-      '<section class="board-panel">' +
-      '<div class="board-head"><div><b>思路图</b></div><div class="board-head-note">' + (ws.articleAnalysis ? 'Toulmin 初抽' : '边搭边改') + '</div></div>' +
-      (ws.articleAnalysis ? toulminEvidenceHTML(ws.articleAnalysis, false) : '') +
-      '<div class="mindmap-scroll">' +
-      '<div class="mindmap-canvas">' +
-      '<svg class="board-links" aria-hidden="true"></svg>' +
-      '<div class="mindmap-root" data-drop="claim">' +
-      (claim ? nodeCardHTML(claim, ws) : '<div class="claim-empty">写一句判断</div>') +
+      '<section class="board-panel board-panel--structure">' +
+      '<div class="board-head"><div><b>论证结构</b><small>中心论点 → 分论点 → 论据</small></div><div class="board-head-note">边搭边改</div></div>' +
+      '<div class="arg-editor">' +
+      '<section class="arg-block arg-block--claim">' +
+      '<div class="arg-block-head"><span>01</span><b>中心论点</b></div>' +
+      '<div class="arg-block-body arg-claim-slot" data-drop="claim">' +
+      (claim ? nodeCardHTML(claim, ws) : '<div class="claim-empty">写一句判断，或从想法池拖一张过来</div>') +
       '</div>' +
-      '<div class="mindmap-branches" data-drop="reason">' + branches + '</div>' +
-      '</div>' +
-      '</div>' +
+      '</section>' +
+      '<section class="arg-block arg-block--reasons">' +
+      '<div class="arg-block-head"><span>02</span><b>分论点与论据</b><small>把论据挂到支撑它的分论点下</small></div>' +
+      '<div class="arg-reason-list" data-drop="reason">' + branches + '</div>' +
+      '</section>' +
+      '<section class="arg-block arg-block--pools">' +
+      '<div class="arg-block-head"><span>03</span><b>待归位材料</b></div>' +
       '<div class="board-trays">' +
       '<div class="board-pool" data-drop="evidence"><div class="pool-head"><span>论据池</span></div>' +
-      (unlinked.length ? unlinked.sort(function (a, b) { return a.order - b.order; }).map(function (e) { return nodeCardHTML(e, ws); }).join('') : '') +
+      (unlinked.length ? unlinked.sort(function (a, b) { return a.order - b.order; }).map(function (e) { return nodeCardHTML(e, ws); }).join('') : '<span class="pool-empty">没有待挂接的论据</span>') +
       '</div>' +
       '<div class="board-pool" data-drop="counter"><div class="pool-head"><span>质疑 / 反方</span></div>' +
-      (counters.length ? counters.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '') +
+      (counters.length ? counters.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '<span class="pool-empty">还没有反方或让步</span>') +
       '</div>' +
       '<div class="board-pool" data-drop="other"><div class="pool-head"><span>想法池</span></div>' +
-      (others.length ? others.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '') +
+      (others.length ? others.map(function (n) { return nodeCardHTML(n, ws); }).join('') : '<span class="pool-empty">还没有零散想法</span>') +
       '</div>' +
+      '</div>' +
+      '</section>' +
       '</div>' +
       '</section>'
     );
@@ -2152,7 +2112,7 @@
     const labels = {
       attach: '挂到这条分论点',
       claim: '设为中心论点',
-      reason: '放到分论点链',
+      reason: '放到分论点区',
       evidence: '放回论据池',
       counter: '放到质疑区',
       other: '放到想法池'
@@ -2300,10 +2260,10 @@
     if (action === 'copy-mermaid') {
       const code = (ui.importOpen && ui.importPreview) ? mermaidForAnalysis(ui.importPreview) : mermaidForWorkshop(ensureWorkshop());
       if (!code) {
-        toast('还没有可导出的思维导图。');
+        toast('还没有可导出的论证图。');
         return;
       }
-      const done = function () { toast('Mermaid 代码已复制，可粘贴到 XMind 或支持 Mermaid 的工具。'); };
+      const done = function () { toast('Mermaid 代码已复制，可粘贴到支持 Mermaid 的工具。'); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(code).then(done).catch(function () { toast('复制失败，请重试。'); });
       } else {
@@ -2567,7 +2527,7 @@
       ui.evidenceOpen = false;
       save();
       render();
-      toast('论据已加入思路图。');
+      toast('论据已加入论证结构。');
       return;
     }
     if (action === 'evidence-delete') {
@@ -2588,7 +2548,7 @@
     }
     if (action === 'workshop-mode') { initWorkshop(el.dataset.mode); return; }
     if (action === 'workshop-reset') {
-      if (!confirm('返回选择方式会清空当前聊天和思路图，确定吗？')) return;
+      if (!confirm('返回选择方式会清空当前聊天和论证结构，确定吗？')) return;
       const material = (S.workshop && S.workshop.material) || '';
       const title = (S.workshop && S.workshop.title) || '';
       S.workshop = blankWorkshop(material, title);
@@ -2607,7 +2567,7 @@
       return;
     }
     if (action === 'reset') {
-      if (!confirm('清空本次构思？聊天和思路图都会消失。')) return;
+      if (!confirm('清空本次构思？聊天和论证结构都会消失。')) return;
       S.workshop = null;
       ui.candidate = null;
       ui.editingNodeId = null;
@@ -2929,7 +2889,6 @@
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
-      drawLinks();
       positionSelectionBar();
       positionReportDock();
     }, 120);
