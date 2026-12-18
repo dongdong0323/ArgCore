@@ -211,6 +211,19 @@
       n.order = Number.isFinite(n.order) ? n.order : i + 1;
     });
     ws.articleAnalysis = ws.articleAnalysis || null;
+    if (!ws.articleAnalysis && ws.material && ws.messages.some(function (m) { return m && /我从文章里先拆出中心论点/.test(String(m.text || '')); })) {
+      const legacy = analyzeArticle(ws.material);
+      if (legacy) {
+        ws.articleAnalysis = {
+          structure: legacy.structure, claim: legacy.claim, reasons: legacy.reasons, evidence: legacy.evidence,
+          warrants: legacy.warrants, qualifiers: legacy.qualifiers, counters: legacy.counters,
+          conclusion: legacy.conclusion, diagnostics: legacy.diagnostics, stats: legacy.stats,
+          ruleNote: legacy.ruleNote, title: legacy.title
+        };
+        ws.messages.push({ id: wsId('m'), role: 'ai', text: '检测到旧版文章梳理结果，已切换为 Toulmin 论证图。' });
+        save();
+      }
+    }
     return ws;
   }
   function modeInfo(id) {
