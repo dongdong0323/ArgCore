@@ -459,3 +459,11 @@ html[data-theme] :is(.arg-block, .arg-branch) {
   box-shadow: 0 16px 42px -32px rgba(0, 0, 0, 0.56), inset 0 1px 0 var(--cn-border-strong);
 }
 html[data-theme] .arg-branch { background: rgba(255, 255, 255, 0.025) !important; box-shadow: none; }
+
+/* 论据助手灵珠：按钮本身透明，由球体承担视觉 */
+html[data-theme] .evidence-fab {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
