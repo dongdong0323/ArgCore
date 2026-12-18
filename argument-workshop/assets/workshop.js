@@ -1,4 +1,4 @@
-/* 构思台：本地“AI 构思助手 + 结构找茬”规则引擎（演示版）
+/* 构思台：本地“质疑助手 + 结构找茬”规则引擎（演示版）
  * 只负责分类、归纳、结构检查；所有内容留在浏览器本地。
  */
 (function () {
@@ -26,7 +26,7 @@
     const evidenceRe = /(例如|比如|譬如|据报道|据研究|实验|数据|调查|有一次|德西|余姚|雨田|孔子|子路|新闻|统计)/;
     const counterRe = /(但是|然而|有人|反对者|反方|质疑|难道|会不会|另一方面|虽说|诚然)/;
     const reasonRe = /(因为|由于|所以|因此|如果|一旦|就会|说明|意味着|导致|只有|才能|之所以|否则)/;
-    const claimRe = /(我认为|在我看来|我觉得|我以为|应该|不该|值得|反对|支持|赞成|不能|必须|莫|勿|是好事|不是好事)/;
+    const claimRe = /(我认为|在我看来|我觉得|我以为|应该|不该|值得|反对|支持|赞成|不能|必须|莫|勿|是好事|不是好事|弊大于利|利大于弊|不可行|可行|合理|不合理|更糟|更好)/;
 
     if (options.forceClaim && !evidenceRe.test(t) && !counterRe.test(t)) return 'claim';
     if (evidenceRe.test(t)) return 'evidence';
@@ -107,51 +107,6 @@
     return shorten(core, max) || shorten(raw, max);
   }
 
-  function replyFor(type, state) {
-    const nodes = (state && state.nodes) || [];
-    const mode = state && state.mode;
-    const claim = nodes.find(function (n) { return n.type === 'claim'; });
-    const reasons = nodes.filter(function (n) { return n.type === 'reason'; });
-    const evidence = nodes.filter(function (n) { return n.type === 'evidence'; });
-    const unlinked = evidence.filter(function (e) { return !e.parentId; });
-    const placement = state && state.placement;
-    const ideaMode = mode === 'ideas-first' && !claim;
-    let head;
-    if (placement === 'other' && type === 'claim') {
-      head = ideaMode ? '这句我先放进“想法池”，规则判为“中心论点”。' : '这句和现有论点有点像，我先放进“想法池”，你可以决定要不要替换。';
-    } else if (placement === 'other') {
-      head = '这句我先放进“想法池”，规则判为“' + (TYPE_LABEL[type] || '想法') + '”。';
-    } else if (placement === 'claim') {
-      head = '我把这句放进了“中心论点”。';
-    } else {
-      head = {
-        claim: '这句更像一个论点，我先放进“想法池”。',
-        reason: '这句更像一条“分论点”。',
-        evidence: '这句更像一条“论据”。',
-        counter: '这句是反方或质疑，我放进了“质疑区”。',
-        other: '我先把它放进“想法池”。'
-      }[type] || '我先记下了。';
-    }
-
-    let next;
-    if (mode === 'ideas-first' && !claim && !nodes.some(function (n) { return n.type !== 'other'; })) {
-      next = '先不用急着下结论。继续把零碎想法倒出来，等会儿我们再一起收拢成论点。';
-    } else if (!claim && mode === 'ideas-first') {
-      next = '想法已经有一些了。你可以继续补充，也可以点“汇总成论点”，看看能收成一句什么判断。';
-    } else if (!claim) {
-      next = '你的中心论点是什么？用一句“我认为……”写写看。';
-    } else if (reasons.length < 2) {
-      next = '再补一条理由：为什么？最好和刚才那条不是一个意思。';
-    } else if (evidence.length === 0) {
-      next = '能给其中一条理由配一个例子、数据或新闻吗？';
-    } else if (unlinked.length) {
-      next = '还有论据没有归位。把它拖到某条分论点上，或者用操作条里的“挂到”选择。';
-    } else {
-      next = '结构差不多了。点“检查结构”，我来找找茬。';
-    }
-    return head + ' ' + next;
-  }
-
   function stanceOf(texts) {
     const t = texts.join(' ');
     const pos = (t.match(/(支持|赞成|值得|应该|能让|鼓励|好处|有效|有利|必要|重要|合理|更好|愿意)/g) || []).length;
@@ -166,50 +121,6 @@
     return clean(s)
       .replace(/^(因为|由于|理由在于|之所以)[，,：:\s]*/g, '')
       .replace(/[。！？!?]+$/g, '');
-  }
-
-  function synthesize(state) {
-    const nodes = state.nodes || [];
-    const messages = state.messages || [];
-    const claim = nodes.find(function (n) { return n.type === 'claim'; });
-    if (claim) return { text: claim.text, source: 'existing', stance: stanceOf([claim.text]) };
-
-    const candidates = nodes.filter(function (n) {
-      return n.suggestedType === 'claim' || n.type === 'claim';
-    }).sort(function (a, b) {
-      return cnLen(b.text) - cnLen(a.text);
-    });
-    const best = candidates[0];
-    const clear = best && cnLen(best.text) >= 20 &&
-      /(我认为|我觉得|应该|不该|反对|支持|值得|不能|必须|赞成)/.test(best.text) &&
-      !/(有点怪|说不好|不知道|随便|无所谓)/.test(best.text);
-    if (clear) {
-      return { text: best.text, source: 'candidate', nodeId: best.id, stance: stanceOf([best.text]) };
-    }
-
-    const userTexts = messages
-      .filter(function (m) { return m.role === 'user'; })
-      .filter(function (m) { return !/(有人|反对者|反方|但是|然而)/.test(m.text); })
-      .map(function (m) { return m.text; });
-    const stance = stanceOf(userTexts);
-    const reason = nodes.find(function (n) {
-      return n.type === 'reason' || n.suggestedType === 'reason';
-    });
-    const reasonText = reason ? stripReason(reason.text) : '';
-
-    let text;
-    if (reasonText) {
-      text = '我认为，' + reasonText + '；因此，这件事值得认真对待。';
-    } else if (stance === '支持') {
-      text = '我认为，这件事总体值得支持；关键在于规则是否清楚、是否真正带来好处。';
-    } else if (stance === '反对') {
-      text = '我认为，这件事弊大于利；它容易让原本的目的走偏。';
-    } else if (stance === '辩证') {
-      text = '我认为，这件事不能简单支持或反对；关键在于边界和规则是否清楚。';
-    } else {
-      text = '我认为，这件事的关键不在表面做法，而在它是否守住了本来的目的。';
-    }
-    return { text: text, source: 'generated', stance: stance };
   }
 
   function bigrams(s) {
@@ -427,8 +338,6 @@
     TYPE_LABEL: TYPE_LABEL,
     classify: classify,
     summarize: summarize,
-    replyFor: replyFor,
-    synthesize: synthesize,
     check: check,
     exportOutline: exportOutline,
     chainLine: chainLine,

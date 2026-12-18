@@ -194,7 +194,7 @@
     return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
   function blankWorkshop(material, title) {
-    return { mode: null, material: material || '', title: title || '', messages: [], nodes: [], thesis: '', createdAt: null, lastCheckAt: null, articleAnalysis: null };
+    return { mode: null, material: material || '', title: title || '', messages: [], nodes: [], thesis: '', createdAt: null, lastCheckAt: null, articleAnalysis: null, askedQuestions: {} };
   }
   function ensureWorkshop() {
     if (!S.workshop || typeof S.workshop !== 'object') {
@@ -211,6 +211,7 @@
       n.order = Number.isFinite(n.order) ? n.order : i + 1;
     });
     ws.articleAnalysis = ws.articleAnalysis || null;
+    ws.askedQuestions = (ws.askedQuestions && typeof ws.askedQuestions === 'object' && !Array.isArray(ws.askedQuestions)) ? ws.askedQuestions : {};
     if (!ws.articleAnalysis && ws.material && ws.messages.some(function (m) { return m && /我从文章里先拆出中心论点/.test(String(m.text || '')); })) {
       const legacy = analyzeArticle(ws.material);
       if (legacy) {
@@ -240,8 +241,8 @@
       return;
     }
     const first = info.id === 'thesis-first'
-      ? '先写一句判断，再补理由。用一句“我认为……”说说看。'
-      : '先把零碎想法一句一句说出来，不用完整，也不用急着下结论。';
+      ? '先写一句你愿意被反驳的判断。我不替你总结；我会追问它的理由、证据和反例。用“我认为……”说说看。'
+      : '先说一个还不成熟的直觉。不用急着下结论；我会追问它站不站得住，等你能下判断时再写成中心论点。';
     S.workshop = blankWorkshop(material);
     S.workshop.mode = info.id;
     S.workshop.messages = [{ id: wsId('m'), role: 'ai', text: first }];
@@ -1271,7 +1272,6 @@
       '<div class="workshop-actions">' +
       '<button type="button" class="btn btn-primary" data-action="check-structure">检查结构 / 找茬<span class="btn-arrow">→</span></button>' +
       (teacherUnlocked ? '' : '<button type="button" class="btn btn-ghost" data-action="quick-score">快速定档</button>') +
-      '<button type="button" class="btn btn-ghost" data-action="synthesize">' + (ws.mode === 'ideas-first' ? '汇总成论点' : '查看 / 修改论点') + '</button>' +
       '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
       '<button type="button" class="btn btn-ghost" data-action="open-import">从文章梳理</button>' +
       '</div>' +
@@ -1401,7 +1401,7 @@
             '</div>'
           );
         }).join('')
-      : '<div class="arg-empty">还没有分论点。把想法池里的卡片拖到这里，或直接在右侧对构思助手说“因为……”。</div>';
+      : '<div class="arg-empty">还没有分论点。把想法池里的卡片拖到这里，或直接在右侧回答质疑助手的追问。</div>';
     return (
       '<section class="board-panel board-panel--structure">' +
       '<div class="board-head"><div><b>论证结构</b><small>中心论点 → 分论点 → 论据</small></div><div class="board-head-note">边搭边改</div></div>' +
@@ -1465,17 +1465,16 @@
   /* ---------------- 聊天 ---------------- */
   function chatHTML(ws) {
     const chips = ws.mode === 'thesis-first'
-      ? ['我认为……', '因为……', '比如……', '有人可能会说……', '帮我想想']
-      : ['我觉得……', '问题在于……', '比如说……', '但是……', '帮我想想'];
+      ? ['我的判断是……', '我的理由是……', '我的证据是……', '反方会说……', '我卡住了']
+      : ['我先说一个直觉……', '问题可能在于……', '比如说……', '但反过来……', '我卡住了'];
     return (
       '<aside class="chat-panel">' +
-      '<div class="chat-head"><div><b>构思助手</b></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
+      '<div class="chat-head"><div><b>质疑助手</b><small>不替你总结，只追问</small></div><span class="chat-mode">' + modeInfo(ws.mode).tag + '</span></div>' +
       '<div class="chat-messages" id="chat-messages">' + ws.messages.map(chatMessageHTML).join('') + '</div>' +
-      candidateHTML() +
       '<div class="chat-quick">' + chips.map(function (c) {
         return '<button type="button" class="chat-chip" data-action="chat-chip" data-text="' + esc(c) + '">' + c + '</button>';
       }).join('') + '</div>' +
-      '<div class="chat-input"><textarea id="chat-input" rows="2" placeholder="写下你的想法，一句一句来……">' + esc(ui.chatDraft) + '</textarea><button type="button" class="btn btn-primary btn-send" data-action="chat-send">发送</button></div>' +
+      '<div class="chat-input"><textarea id="chat-input" rows="2" placeholder="写下你的判断，或回答上一个追问……">' + esc(ui.chatDraft) + '</textarea><button type="button" class="btn btn-primary btn-send" data-action="chat-send">发送</button></div>' +
       '</aside>'
     );
   }
@@ -1484,7 +1483,7 @@
     const report = m.report ? reportHTML(m.report) : '';
     return (
       '<div class="chat-msg ' + (m.role === 'ai' ? 'is-ai' : 'is-user') + '">' +
-      '<span class="chat-avatar">' + (m.role === 'ai' ? '助' : '我') + '</span>' +
+      '<span class="chat-avatar">' + (m.role === 'ai' ? '问' : '我') + '</span>' +
       '<div class="chat-bubble"><p>' + esc(m.text) + '</p>' + report + '</div>' +
       '</div>'
     );
@@ -1504,48 +1503,69 @@
     );
   }
 
-  function candidateHTML() {
-    if (!ui.candidate) return '';
-    return (
-      '<div class="candidate-panel">' +
-      '<div class="candidate-head"><span>汇总成一句论点</span><small>可以直接改</small></div>' +
-      '<textarea id="candidate-text" class="candidate-text">' + esc(ui.candidate.text) + '</textarea>' +
-      '<div class="candidate-actions"><button type="button" class="btn btn-primary btn-mini" data-action="adopt-thesis">采用为中心论点</button><button type="button" class="btn btn-ghost btn-mini" data-action="cancel-candidate">再想想</button></div>' +
-      '</div>'
-    );
-  }
-
   function addChat(ws, role, text, report) {
     ws.messages.push({ id: wsId('m'), role: role, text: text, report: report || null });
   }
 
   function isHelpRequest(text) {
-    return /(帮我想|帮我|想不出|没想法|不知道(写|怎么|该)|给点(提示|方向)|提示一下|怎么(写|开头|搭|论证)|接下来(写|做)|你能|可以帮|有什么(角度|方向)|聊聊|说说看)/.test(text) && text.length < 60;
+    return /(帮我想|帮我|想不出|没想法|不知道(写|怎么|该)|给点(提示|方向)|提示一下|怎么(写|开头|搭|论证)|接下来(写|做)|你能|可以帮|有什么(角度|方向)|聊聊|说说看|卡住|卡在|没思路|没有思路)/.test(text) && text.length < 80;
   }
 
   function helpReply(ws) {
+    return socraticReply(ws, 'help', '');
+  }
+
+  function socraticReply(ws, type, latestText) {
     const claim = wsClaim(ws);
     const reasons = wsReasons(ws);
     const evidence = wsEvidence(ws);
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
-    const topic = ws.material ? '「' + ws.material.slice(0, 28) + '」' : '你贴的材料';
+    const asked = ws.askedQuestions || (ws.askedQuestions = {});
+    const list = [];
+    const add = function (key, text) { list.push({ key: key, text: text }); };
     if (!claim) {
-      const ideas = ws.nodes.filter(function (n) { return n.type === 'other'; });
-      if (ideas.length) {
-        return '你已经有 ' + ideas.length + ' 条想法。先别急着收；从里面挑一条最像判断的，改写成“我认为……”。如果都不像，就围绕' + topic + '想三个方向：支持、反对、有条件地支持。你更接近哪一种？';
+      const claimQuestions = [
+        '先别急着证明。你到底想让别人相信哪一句？用“我认为……”写一句你愿意被反驳的判断。',
+        '还没有中心论点。不要先想例子；先说你到底赞成或反对什么，哪怕这句话还不完善。',
+        '先把立场放上来。支持、反对，或有条件地支持——你现在更接近哪一种？直接写成“我认为……”。'
+      ];
+      const count = Number(asked.claimCount || 0);
+      asked.claimCount = count + 1;
+      return claimQuestions[count % claimQuestions.length];
+    }
+    {
+      if (type === 'claim') {
+        add('claim_test', '先找一个反例：在什么情况下，你这句话会不成立？这个反例不解决，结论就还不稳。');
+        const negative = /(弊大于利|不该|不能|反对|不可行|有害|警惕|取消|不应)/.test(claim.text || '');
+        add('claim_counter', (negative
+          ? '先别列理由。支持者会说：“它至少能带来短期效果，为什么不算好？”'
+          : '先别列理由。反对者会说：“它可能只是形式主义，甚至伤害本来的目的。”') + '你准备承认哪一部分、反驳哪一部分？');
+        add('claim_scope', '你的结论是说所有学校、所有学生，还是只说眼前这一类？范围一变，结论还成立吗？');
+        add('claim_definition', '你这句话里的关键词——比如“利 / 弊 / 关键”——具体指什么？先把定义说清楚，不然后面会各说各的。');
+      } else if (type === 'reason') {
+        add('reason_warrant', '先停在这条理由上：它为什么能推出你的中心论点？中间还缺哪一步？把那一步补出来。');
+        add('reason_counterexample', '有没有一种情况：这条理由成立，但你的结论不成立？如果有，你的理由还缺一个边界。');
+      } else if (type === 'evidence') {
+        add('evidence_source', '这个例子 / 数据是谁、什么时候、在哪个范围内得到的？来源说不清，它只能算传闻。');
+        add('evidence_scope', '这个证据的对象，和你的结论对象一致吗？如果不是，你凭什么能外推？');
+        add('evidence_link', '它只能证明“发生过”。它怎么证明“所以应该 / 所以弊大于利”？中间那一步呢？');
+      } else if (type === 'counter') {
+        add('counter_reply', '现在回应它：你准备承认它哪一半、反驳哪一半？别只说“不一定”。');
+        add('counter_strongest', '这是它最强的一点吗？如果对方再强一点，会怎么说？');
+      } else {
+        add('weak_spot', '现在最弱的一环是理由、证据，还是对反方的回应？你先挑一个，我继续追问。');
       }
-      return '可以。先不急着写完整。围绕' + topic + '，先选一个方向：① 支持：它确实带来了什么好处；② 反对：它的问题出在哪里；③ 有条件：关键在什么边界。你更接近哪一种？直接说“我倾向于……”。';
+      if (reasons.length < 2) add('reason', '再给一条不同角度的理由；别只是把刚才那句换个说法。');
+      if (!evidence.length) add('evidence', '例子不是通行证。你这条理由，有没有一个具体的事实、数据或案例？没有的话，它现在只是判断。');
+      if (!counters.length) add('counter', '如果我是反方，我会问：这件事有没有你没看到的代价？你准备怎么回应？');
+      add('qualifier', '你的结论在什么条件下成立？试着加上“大多数 / 在一定条件下 / 短期看”，看看边界会不会更清楚。');
+      add('weak_spot', '现在最弱的一环是理由、证据，还是对反方的回应？你先挑一个，我继续追问。');
+      add('fallback', '我不替你总结。你先回答一个最不舒服的问题：如果别人不同意你，他最有力的理由是什么？');
     }
-    if (!reasons.length) {
-      return '你的判断是「' + claim.text + '」。先想三个“为什么”：对个人、对关系、对长期规则分别有什么影响？选一条说下去。';
-    }
-    if (!evidence.length) {
-      return '现在最缺的是论据。点右侧蓝色“论据助手”，或者直接说一个例子、数据、研究。';
-    }
-    if (!counters.length) {
-      return '分论点已经有几条了。试着补一句反方：“有人可能会说……”，再回应它。';
-    }
-    return '结构已经比较完整。看看分论点之间是否重复，或者把最弱的一条换成更具体的判断。需要的话，点“检查结构 / 找茬”。';
+    const found = list.find(function (x) { return !asked[x.key]; });
+    const pick = found || { key: 'fallback', text: '换一个角度：把你最不愿承认的那个反例说出来。你敢面对它，论证才开始变强。' };
+    asked[pick.key] = true;
+    return pick.text;
   }
 
   function sendChat() {
@@ -1573,7 +1593,7 @@
     }
     const claim = wsClaim(ws);
     const type = window.Workshop.classify(text);
-    const nodeText = window.Workshop.summarize(text, type);
+    const nodeText = text;
     const node = {
       id: wsId('n'),
       text: nodeText,
@@ -1585,10 +1605,7 @@
       createdAt: Date.now()
     };
 
-    if (ws.mode === 'ideas-first' && !claim) {
-      node.type = 'other';
-      node.suggestedType = type;
-    } else if (type === 'claim') {
+    if (type === 'claim') {
       if (claim) {
         node.type = 'other';
         node.suggestedType = 'claim';
@@ -1613,7 +1630,7 @@
     ws.nodes.push(node);
     ui.selectedNodeId = node.id;
     addChat(ws, 'user', text);
-    addChat(ws, 'ai', window.Workshop.replyFor(type, { nodes: ws.nodes, mode: ws.mode, placement: node.type }));
+    addChat(ws, 'ai', socraticReply(ws, type, text));
     markDirty(ws);
     ui.candidate = null;
     ui.chatDraft = '';
@@ -1717,58 +1734,6 @@
     markDirty(ws);
     save();
     render();
-  }
-
-  function adoptThesis() {
-    const ws = ensureWorkshop();
-    const area = document.getElementById('candidate-text');
-    if (!area) return;
-    const text = area.value.trim();
-    if (text.length < 8) {
-      toast('论点太短了，至少写一句完整的话。');
-      return;
-    }
-    pushHistory();
-    let claim = wsClaim(ws);
-    if (claim) {
-      claim.text = text;
-      claim.full = text;
-    } else {
-      claim = {
-        id: wsId('n'),
-        text: text,
-        full: text,
-        type: 'claim',
-        suggestedType: 'claim',
-        parentId: null,
-        order: 0,
-        createdAt: Date.now()
-      };
-      ws.nodes.push(claim);
-    }
-    ws.thesis = text;
-    ui.selectedNodeId = claim.id;
-    ui.candidate = null;
-    addChat(ws, 'ai', '已采用为中心论点。现在把分论点拖到它下面，或者继续在右边补理由。');
-    markDirty(ws);
-    save();
-    ui.scrollChat = true;
-    render();
-  }
-
-  function synthThesis() {
-    const ws = ensureWorkshop();
-    if (!ws.messages.some(function (m) { return m.role === 'user'; })) {
-      toast('先在右边写几句想法，再来汇总。');
-      return;
-    }
-    ui.candidate = window.Workshop.synthesize(ws);
-    render();
-    const area = document.getElementById('candidate-text');
-    if (area) {
-      area.focus();
-      area.setSelectionRange(area.value.length, area.value.length);
-    }
   }
 
   function checkStructure() {
@@ -2606,9 +2571,6 @@
       return;
     }
     if (action === 'check-structure') { checkStructure(); return; }
-    if (action === 'synthesize') { synthThesis(); return; }
-    if (action === 'adopt-thesis') { adoptThesis(); return; }
-    if (action === 'cancel-candidate') { ui.candidate = null; render(); return; }
     if (action === 'export') { openExport(); return; }
     if (action === 'close-export') {
       if (e.target.closest('.export-modal') && !e.target.closest('[data-action="close-export"]')) return;
