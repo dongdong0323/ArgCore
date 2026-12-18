@@ -693,6 +693,13 @@
     );
   }
 
+  function reasonSection(text) {
+    if (/(现象|代价|后果|问题|风险|越来越|习惯|失去|不再|被投喂|情绪|碎片|注意力|盲区|局限)/.test(text)) return '现象与代价';
+    if (/(原因|机制|本质|前提|逻辑|根源)/.test(text)) return '原因与机制';
+    if (/(应该|需要|只有|才能|行动|做法|怎么办|对策)/.test(text)) return '做法与行动';
+    return '分论点';
+  }
+
   function splitArticle(text) {
     const lines = String(text || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
     let title = '';
@@ -897,6 +904,7 @@
         full: x.text,
         order: i + 1,
         relation: relationForReason(x.text),
+        section: reasonSection(x.text),
         warrant: briefWarrant(x.text, claimItem.text)
       };
     });
@@ -908,6 +916,11 @@
     const claim = {
       text: conciseClaim(claimItem.text) || window.Workshop.summarize(claimItem.text, 'claim') || claimItem.text,
       full: claimItem.text
+    };
+    const claimParts = claimItem.text.split(/——|—/);
+    const conclusion = {
+      text: claim.text,
+      action: claimParts[1] ? claimParts[1].replace(/^[，,、\s]+/, '').replace(/[。！？!?]$/, '') : ''
     };
     const warrants = reasons.map(function (r, i) { return { reasonIndex: i, text: r.warrant }; });
     const diagnostics = [];
@@ -938,6 +951,7 @@
       warrants: warrants,
       qualifiers: qualifiers,
       counters: counters,
+      conclusion: conclusion,
       structure: structure,
       diagnostics: diagnostics.slice(0, 7),
       stats: stats,
@@ -957,7 +971,7 @@
     const claimHTML = preview ? '<div class="toulmin-claim"><span>中心论点</span><p>' + esc(claim.text || '') + '</p></div>' : '';
     const reasonsHTML = (preview && (a.reasons || []).length)
       ? '<div class="toulmin-reasons">' + a.reasons.map(function (r, i) {
-          return '<div class="toulmin-reason"><span>分论点 ' + (i + 1) + ' · ' + esc(r.relation || '理由') + '</span><p>' + esc(r.text) + '</p></div>';
+          return '<div class="toulmin-reason"><span>分论点 ' + (i + 1) + ' · ' + esc(r.section || r.relation || '理由') + '</span><p>' + esc(r.text) + '</p></div>';
         }).join('') + '</div>'
       : '';
     const grid = '<div class="toulmin-grid">' +
@@ -980,11 +994,85 @@
       '</details>';
   }
 
+  function groupReasons(reasons) {
+    const groups = [];
+    (reasons || []).forEach(function (r, i) {
+      const section = r.section || '分论点';
+      let group = groups.find(function (g) { return g.section === section; });
+      if (!group) { group = { section: section, items: [] }; groups.push(group); }
+      group.items.push({ reason: r, index: i });
+    });
+    return groups;
+  }
+
+  function argumentMapHTML(a, titleOverride) {
+    const groups = groupReasons(a.reasons);
+    const evidence = a.evidence || [];
+    const counters = a.counters || [];
+    const warrants = a.warrants || [];
+    const qualifiers = a.qualifiers || [];
+    const diagnostics = a.diagnostics || [];
+    const structure = a.structure || {};
+    const conclusion = a.conclusion || { text: a.claim ? a.claim.text : '', action: '' };
+    const branch = function (no, title, body, extraClass) {
+      return '<section class="argument-branch' + (extraClass ? ' ' + extraClass : '') + '">' +
+        '<div class="argument-branch-head"><span class="am-no">' + no + '</span><b>' + esc(title) + '</b></div>' +
+        '<div class="argument-branch-body">' + body + '</div>' +
+        '</section>';
+    };
+    const no = function (n) { return (n < 10 ? '0' : '') + n; };
+    const reasonHTML = function (item) {
+      const evs = evidence.filter(function (e) { return e.reasonIndex === item.index; });
+      return '<article class="am-reason">' +
+        '<div class="am-reason-head"><span class="am-tag">分论点 ' + (item.index + 1) + '</span><span class="am-relation">' + esc(item.reason.relation || '理由') + '</span></div>' +
+        '<p>' + esc(item.reason.text) + '</p>' +
+        '<div class="am-evidence-list">' + (evs.length ? evs.map(function (e) {
+          return '<div class="am-evidence"><span>' + esc(e.relation || '论据') + '</span>' + esc(e.text) + '</div>';
+        }).join('') : '<span class="am-empty">缺具体论据（可补事实 / 数据 / 引文）</span>') + '</div>' +
+        '</article>';
+    };
+    const centerHTML = branch('01', '中心论点', '<div class="am-claim">' + esc((a.claim || {}).text || '') + '</div>');
+    const groupsHTML = groups.map(function (group, gi) {
+      return branch(no(gi + 2), '分论点 ' + (gi + 1) + ' · ' + group.section, group.items.map(reasonHTML).join(''), 'argument-branch--reasons');
+    }).join('');
+    const countersHTML = counters.length ? counters.map(function (c) {
+      return '<div class="am-counter"><span>' + esc(c.relation || '反驳') + '</span>' + esc(c.text) + '</div>';
+    }).join('') : '<div class="am-empty">未识别到反方 / 让步</div>';
+    const conclusionHTML = '<div class="am-conclusion">' +
+      '<p><span>结论</span>' + esc(conclusion.text || '') + '</p>' +
+      (conclusion.action ? '<p><span>行动</span>' + esc(conclusion.action) + '</p>' : '') +
+      '</div>';
+    const warrantsHTML = warrants.length ? warrants.map(function (w) {
+      return '<div class="am-warrant"><span>分论点 ' + (w.reasonIndex + 1) + '</span>' + esc(w.text) + '</div>';
+    }).join('') : '<div class="am-empty">暂未识别到隐含前提</div>';
+    const qualifiersHTML = qualifiers.length ? '<div class="am-qualifiers">' + qualifiers.map(function (q) { return '<span>' + esc(q) + '</span>'; }).join('') + '</div>' : '<div class="am-empty">未识别到限定词</div>';
+    return '<section class="argument-map" aria-label="Toulmin 论证图">' +
+      '<div class="argument-root"><span class="am-kicker">TOULMIN · 论证图</span><b>' + esc(titleOverride || a.title || '文章论证结构') + '</b><small>' + esc(structure.name || '') + (structure.hint ? ' · ' + esc(structure.hint) : '') + '</small></div>' +
+      '<div class="argument-branches">' +
+      centerHTML +
+      groupsHTML +
+      branch(no(groups.length + 2), '让步与反驳', countersHTML) +
+      branch(no(groups.length + 3), '结论与行动', conclusionHTML) +
+      branch(no(groups.length + 4), '隐含前提', warrantsHTML) +
+      branch(no(groups.length + 5), '限定 / 让步', qualifiersHTML) +
+      '</div>' +
+      (diagnostics.length ? '<ul class="toulmin-diagnostics">' + diagnostics.map(function (d) { return '<li class="issue-' + esc(d.level) + '">' + esc(d.text) + '</li>'; }).join('') + '</ul>' : '') +
+      '<p class="toulmin-note">' + esc(a.ruleNote || '本地规则初抽 · 请人工核对') + '</p>' +
+      '</section>';
+  }
+
+  function articleBoardHTML(ws) {
+    return '<section class="board-panel board-panel--argument">' +
+      '<div class="board-head"><div><b>论证图</b><small>Toulmin · 从文章抽取</small></div><div class="board-head-actions"><button type="button" class="btn btn-ghost btn-mini" data-action="copy-mermaid">复制 Mermaid</button></div></div>' +
+      argumentMapHTML(ws.articleAnalysis, ws.title) +
+      '</section>';
+  }
+
   function articlePreviewHTML(a) {
     return '<div class="import-preview">' +
-      '<p class="import-note">先核对 Toulmin 初抽，再生成导图。结构、隐含前提和缺口都是本地规则判断，生成后可以改卡片。</p>' +
-      toulminEvidenceHTML(a, true) +
-      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="apply-article">生成思维导图</button><button type="button" class="btn btn-ghost" data-action="back-import">重新粘贴</button><button type="button" class="btn btn-ghost" data-action="close-import">取消</button></div>' +
+      '<p class="import-note">这是一张按 Toulmin 抽取的论证图，不是“段落加框”。先核对结构、隐含前提和缺口，再采用。</p>' +
+      argumentMapHTML(a) +
+      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="apply-article">采用这张论证图</button><button type="button" class="btn btn-ghost" data-action="copy-mermaid">复制 Mermaid</button><button type="button" class="btn btn-ghost" data-action="back-import">重新粘贴</button><button type="button" class="btn btn-ghost" data-action="close-import">取消</button></div>' +
       '</div>';
   }
 
@@ -1018,18 +1106,18 @@
     S.workshop.articleAnalysis = {
       structure: a.structure, claim: a.claim, reasons: a.reasons, evidence: a.evidence,
       warrants: a.warrants, qualifiers: a.qualifiers, counters: a.counters,
-      diagnostics: a.diagnostics, stats: a.stats, ruleNote: a.ruleNote, title: a.title
+      conclusion: a.conclusion, diagnostics: a.diagnostics, stats: a.stats, ruleNote: a.ruleNote, title: a.title
     };
     S.workshop.messages = [{
       id: wsId('m'), role: 'ai',
-      text: '我按 Toulmin 先抽了一版：' + (a.structure ? a.structure.name : '总分总') + '。中心论点、分论点、论据和反方已放上导图；隐含前提、限定和缺口在上面的 Toulmin 面板里。请重点核对隐含前提和论据来源。'
+      text: '我按 Toulmin 先抽了一版：' + (a.structure ? a.structure.name : '总分总') + '。论证图不是“段落加框”：中心论点、分论点与论据、让步与反驳、结论与行动、隐含前提和限定都单独成支。请重点核对隐含前提、论据来源和结构分组。'
     }];
     S.workshop.createdAt = Date.now();
     ui.importOpen = false;
     ui.importText = '';
     ui.importPreview = null;
     ui.materialReady = false;
-    ui.selectedNodeId = claimId;
+    ui.selectedNodeId = null;
     ui.chatDraft = '';
     history = [];
     future = [];
@@ -1042,29 +1130,45 @@
     return String(text || '').replace(/["|]/g, ' ').replace(/[()（）\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
   }
 
-  function mermaidForAnalysis(a) {
+  function mermaidForAnalysis(a, titleOverride) {
     if (!a || !a.claim) return '';
-    const lines = ['mindmap', '  root((' + mermaidSafe(a.claim.text) + '))'];
+    const lines = ['mindmap', '  root((' + mermaidSafe(titleOverride || a.title || '文章论证结构') + '))'];
+    lines.push('    中心论点');
+    lines.push('      claim["' + mermaidSafe((a.claim || {}).text || '') + '"]');
     let evidenceNo = 0;
-    (a.reasons || []).forEach(function (r, i) {
-      lines.push('    r' + (i + 1) + '["' + mermaidSafe(r.text) + '"]');
-      (a.warrants || []).filter(function (w) { return w.reasonIndex === i; }).forEach(function (w) {
-        lines.push('      w' + (i + 1) + '["隐含前提：' + mermaidSafe(w.text) + '"]');
-      });
-      (a.evidence || []).filter(function (e) { return e.reasonIndex === i; }).forEach(function (e) {
-        evidenceNo += 1;
-        lines.push('      e' + evidenceNo + '["' + mermaidSafe(e.text) + '"]');
+    const groups = groupReasons(a.reasons);
+    groups.forEach(function (group, gi) {
+      lines.push('    g' + (gi + 1) + '["分论点' + (gi + 1) + ' · ' + mermaidSafe(group.section) + '"]');
+      group.items.forEach(function (item) {
+        lines.push('      r' + (item.index + 1) + '["' + mermaidSafe(item.reason.text) + '"]');
+        (a.evidence || []).filter(function (e) { return e.reasonIndex === item.index; }).forEach(function (e) {
+          evidenceNo += 1;
+          lines.push('        e' + evidenceNo + '["' + mermaidSafe(e.text) + '"]');
+        });
       });
     });
+    lines.push('    让步与反驳');
     (a.counters || []).forEach(function (c, i) {
-      lines.push('    c' + (i + 1) + '["' + mermaidSafe((c.relation || '反驳') + '：' + c.text) + '"]');
+      lines.push('      c' + (i + 1) + '["' + mermaidSafe((c.relation || '反驳') + '：' + c.text) + '"]');
+    });
+    lines.push('    结论与行动');
+    const conclusion = a.conclusion || { text: (a.claim || {}).text || '', action: '' };
+    lines.push('      conclusion["' + mermaidSafe(conclusion.text || '') + '"]');
+    if (conclusion.action) lines.push('      action["' + mermaidSafe(conclusion.action) + '"]');
+    lines.push('    隐含前提');
+    (a.warrants || []).forEach(function (w, i) {
+      lines.push('      w' + (i + 1) + '["' + mermaidSafe(w.text) + '"]');
+    });
+    lines.push('    限定');
+    (a.qualifiers || []).forEach(function (q, i) {
+      lines.push('      q' + (i + 1) + '["' + mermaidSafe(q) + '"]');
     });
     return lines.join('\n');
   }
 
   function mermaidForWorkshop(ws) {
     if (!ws) return '';
-    if (ws.articleAnalysis) return mermaidForAnalysis(ws.articleAnalysis);
+    if (ws.articleAnalysis) return mermaidForAnalysis(ws.articleAnalysis, ws.title);
     const claim = wsClaim(ws);
     if (!claim) return '';
     const lines = ['mindmap', '  root((' + mermaidSafe(claim.text) + '))'];
@@ -1229,6 +1333,7 @@
 
   /* ---------------- 思路图 ---------------- */
   function boardHTML(ws) {
+    if (ws.articleAnalysis) return articleBoardHTML(ws);
     const claim = wsClaim(ws);
     const reasons = wsReasons(ws);
     const evidence = wsEvidence(ws);
