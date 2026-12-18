@@ -3260,3 +3260,59 @@ html[data-theme="light"] .teacher-gate .rubric-field input { background: #fff; b
 }
 .rubric-field select:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 2px var(--red-pale); }
 html[data-theme="light"] .rubric-field select { background: #fff; border-color: rgba(40, 58, 51, 0.12); }
+
+/* ============ Toulmin 文章梳理（增量） ============ */
+.board-head-note { color: var(--ink-faint); font-size: 9px; letter-spacing: .08em; }
+.toulmin-panel {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 250, 240, 0.38);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+}
+.toulmin-panel--preview { margin: 14px 0; }
+.toulmin-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.toulmin-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.toulmin-kicker { color: var(--gold); font-family: var(--sans); font-size: 9px; letter-spacing: .16em; }
+.toulmin-head b { color: var(--ink); font-family: var(--serif); font-size: 16px; letter-spacing: .04em; }
+.toulmin-head small { color: var(--ink-faint); font-size: 10.5px; line-height: 1.65; }
+.toulmin-claim { margin-top: 12px; padding: 10px 12px; border-left: 2px solid var(--red); background: var(--red-pale); border-radius: 0 8px 8px 0; }
+.toulmin-claim span, .toulmin-cell > span { display: block; color: var(--ink-faint); font-size: 9px; letter-spacing: .1em; margin-bottom: 5px; }
+.toulmin-claim p { margin: 0; color: var(--ink); font-family: var(--serif); font-size: 14px; line-height: 1.75; }
+.toulmin-reasons { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+.toulmin-reason { padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
+.toulmin-reason > span { color: var(--gold); font-size: 9px; letter-spacing: .06em; }
+.toulmin-reason p { margin: 4px 0 0; color: var(--ink); font-size: 12px; line-height: 1.7; }
+.toulmin-reason small { display: block; margin-top: 4px; color: var(--ink-faint); font-size: 10.5px; line-height: 1.6; }
+.toulmin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.toulmin-cell { padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(255, 255, 255, 0.025); min-width: 0; }
+.toulmin-cell p { margin: 0 0 5px; color: var(--ink-soft); font-size: 11.5px; line-height: 1.7; }
+.toulmin-cell p:last-child { margin-bottom: 0; }
+.toulmin-cell em { color: var(--gold); font-style: normal; font-size: 9px; margin-right: 4px; }
+.toulmin-diagnostics { list-style: none; display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; }
+.toulmin-diagnostics li { color: var(--ink-soft); font-size: 11px; line-height: 1.65; padding-left: 10px; position: relative; }
+.toulmin-diagnostics li::before { content: "·"; position: absolute; left: 0; color: var(--red); }
+.toulmin-note { margin: 8px 0 0; color: var(--ink-faint); font-size: 9.5px; line-height: 1.6; }
+.import-preview { margin-top: 4px; }
+.import-preview .toulmin-head b { font-size: 19px; }
+.import-preview .btn-mini { white-space: nowrap; }
+.link-label { fill: var(--ink-faint); font-family: var(--sans); font-size: 7px; letter-spacing: .02em; text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 2.4px; stroke-linejoin: round; pointer-events: none; }
+@media (max-width: 760px) {
+  .toulmin-grid { grid-template-columns: 1fr; }
+  .toulmin-head { flex-direction: column; }
+  .toulmin-head .btn { align-self: flex-start; }
+}
+
+/* Toulmin 面板默认折叠，先看图再展开核对 */
+.toulmin-details { padding: 10px 14px; }
+.toulmin-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.toulmin-details > summary::-webkit-details-marker { display: none; }
+.toulmin-summary b { color: var(--ink); font-family: var(--serif); font-size: 14px; letter-spacing: .04em; }
+.toulmin-summary-stats { color: var(--ink-faint); font-size: 10px; }
+.toulmin-expand { margin-left: auto; color: var(--gold); font-size: 10px; }
+.toulmin-details[open] .toulmin-expand { color: var(--ink-faint); }
+.toulmin-details[open] .toulmin-expand::after { content: "（点击收起）"; }
+.toulmin-detail-body { margin-top: 12px; }
+.toulmin-actions { display: flex; justify-content: flex-end; margin-top: 8px; }

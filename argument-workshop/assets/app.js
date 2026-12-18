@@ -50,6 +50,7 @@
     materialReady: false,
     importOpen: false,
     importText: '',
+    importPreview: null,
     evidenceOpen: false,
     evidenceTab: 'find',
     evidenceSelected: [],
@@ -193,7 +194,7 @@
     return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
   function blankWorkshop(material, title) {
-    return { mode: null, material: material || '', title: title || '', messages: [], nodes: [], thesis: '', createdAt: null, lastCheckAt: null };
+    return { mode: null, material: material || '', title: title || '', messages: [], nodes: [], thesis: '', createdAt: null, lastCheckAt: null, articleAnalysis: null };
   }
   function ensureWorkshop() {
     if (!S.workshop || typeof S.workshop !== 'object') {
@@ -209,6 +210,7 @@
       n.type = n.type || 'other';
       n.order = Number.isFinite(n.order) ? n.order : i + 1;
     });
+    ws.articleAnalysis = ws.articleAnalysis || null;
     return ws;
   }
   function modeInfo(id) {
@@ -473,7 +475,7 @@
         y: r.top - br.top + r.height / 2
       };
     };
-    const line = function (a, b, cls) {
+    const line = function (a, b, cls, label) {
       let d;
       if (mobile) {
         const dy = Math.max(14, Math.abs(b.y - a.y) * 0.38);
@@ -486,23 +488,26 @@
       const marker = cls === 'link-claim' ? 'arrow-claim' : 'arrow-evidence';
       paths.push('<path class="' + cls + '" d="' + d + '" marker-end="url(#' + marker + ')"/>');
       paths.push('<circle class="' + cls + '-dot" cx="' + b.x + '" cy="' + b.y + '" r="2"/>');
+      if (label) {
+        paths.push('<text class="link-label" x="' + ((a.x + b.x) / 2) + '" y="' + ((a.y + b.y) / 2 - 5) + '">' + esc(label) + '</text>');
+      }
     };
     const claim = canvas.querySelector('.mindmap-root .node-card.type-claim');
     const branches = Array.prototype.slice.call(canvas.querySelectorAll('.mindmap-branch'));
     branches.forEach(function (branch) {
       const reason = branch.querySelector('.branch-reason .node-card.type-reason');
       if (!reason) return;
-      if (claim) line(point(reason, mobile ? 'top' : 'left'), point(claim, mobile ? 'bottom' : 'right'), 'link-claim');
+      if (claim) line(point(reason, mobile ? 'top' : 'left'), point(claim, mobile ? 'bottom' : 'right'), 'link-claim', reason.getAttribute('data-relation') || '理由');
       Array.prototype.slice.call(branch.querySelectorAll('.branch-evidence .node-card')).forEach(function (ev) {
-        line(point(ev, mobile ? 'top' : 'left'), point(reason, mobile ? 'bottom' : 'right'), 'link-evidence');
+        line(point(ev, mobile ? 'top' : 'left'), point(reason, mobile ? 'bottom' : 'right'), 'link-evidence', ev.getAttribute('data-relation') || '论据');
       });
     });
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('width', width);
     svg.setAttribute('height', height);
     svg.innerHTML = '<defs>' +
-      '<marker id="arrow-claim" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#5b9dff"/></marker>' +
-      '<marker id="arrow-evidence" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ff9f5a"/></marker>' +
+      '<marker id="arrow-claim" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b44936"/></marker>' +
+      '<marker id="arrow-evidence" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b8844f"/></marker>' +
       '</defs>' + paths.join('');
   }
 
@@ -675,12 +680,14 @@
   }
 
   function importModalHTML() {
+    const preview = ui.importPreview;
     return (
       '<div class="modal-backdrop" data-action="close-import">' +
       '<div class="import-modal" role="dialog" aria-modal="true" aria-label="从文章梳理">' +
-      '<div class="export-head"><div><b>从一篇文章梳理</b><small>先有文章，再把它拆成结构</small></div><button type="button" class="modal-close" data-action="close-import">×</button></div>' +
-      '<label class="import-field">文章正文<textarea id="import-article" rows="10" placeholder="粘贴文章正文……">' + esc(ui.importText || '') + '</textarea></label>' +
-      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="import-article">梳理成思维导图</button><button type="button" class="btn btn-ghost" data-action="close-import">取消</button></div>' +
+      '<div class="export-head"><div><b>从一篇文章梳理</b><small>' + (preview ? 'Toulmin 结构初抽 · 先核对再生成' : '先有文章，再把它拆成结构') + '</small></div><button type="button" class="modal-close" data-action="close-import">×</button></div>' +
+      (preview ? articlePreviewHTML(preview) :
+        '<label class="import-field">文章正文<textarea id="import-article" rows="10" placeholder="粘贴文章正文……">' + esc(ui.importText || '') + '</textarea></label>' +
+        '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="import-article">先看 Toulmin 结构</button><button type="button" class="btn btn-ghost" data-action="close-import">取消</button></div>') +
       '</div>' +
       '</div>'
     );
@@ -694,114 +701,333 @@
       title = lines[0];
       body = lines.slice(1).join('\n');
     }
+    const paragraphs = body.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
     const sentences = body
       .split(/(?<=[。！？!?；;])|\n+/)
       .map(function (x) { return x.trim().replace(/[；;]+$/, ''); })
       .filter(function (x) { return x.length >= 8; });
-    return { title: title, body: body.trim() || text.trim(), sentences: sentences };
+    return { title: title, body: body.trim() || text.trim(), paragraphs: paragraphs, sentences: sentences };
   }
 
   function isEvidenceSentence(text) {
-    return /(\d|%|％|研究|调查|数据|统计|例如|比如|显示|表明|报告|实验|案例|新闻|报道)/.test(text);
+    return /(\d|%|％|研究|调查|数据|统计|实验|报告|显示|表明|例如|比如|据报道|新闻|案例|《|》|曾|当时|世纪|年代)/.test(text);
   }
 
-  function importArticle(text) {
-    if (S.workshop && S.workshop.mode && !confirm('从文章梳理会替换当前聊天和思路图，确定吗？')) return;
+  function conciseClaim(text) {
+    let t = String(text || '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/^(因此|所以|可见|总之|综上|归根结底|由此可见)[，,：:]\s*/, '');
+    t = t.split(/——|—/)[0].trim();
+    t = t.replace(/[。！？!?]$/, '');
+    if (t.length > 64) {
+      const clauses = t.split(/[，,]/).map(function (x) { return x.trim(); }).filter(Boolean);
+      t = clauses.slice(0, 2).join('，');
+    }
+    return t;
+  }
+
+  function conciseReason(text) {
+    let t = String(text || '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/^(但若|但是|然而|不过|可是)[，,]?\s*/, '');
+    t = t.replace(/[。；;]+$/, '');
+    if (t.length > 64) t = t.slice(0, 63) + '…';
+    return t;
+  }
+
+  function articleUnits(split) {
+    const units = [];
+    split.sentences.forEach(function (sentence, i) {
+      let parts = [sentence];
+      if (sentence.length > 24 && /[；;：:]/.test(sentence)) {
+        parts = sentence.split(/(?<=[；;：:])/).map(function (x) { return x.trim(); }).filter(Boolean);
+      }
+      parts.forEach(function (part) {
+        if (part.length >= 8) units.push({ text: part, sourceIndex: i });
+      });
+    });
+    return units;
+  }
+
+  function relationForReason(text) {
+    if (/^首先/.test(text)) return '首先';
+    if (/^其次/.test(text)) return '其次';
+    if (/^再次/.test(text)) return '再次';
+    if (/^(进一步的|更进一步|更重要的是)/.test(text)) return '递进';
+    if (/(因为|由于)/.test(text)) return '因为';
+    if (/(如果|一旦)/.test(text)) return '如果';
+    if (/(但是|然而|不过|却)/.test(text)) return '转折';
+    if (/(因此|所以|可见)/.test(text)) return '所以';
+    return '理由';
+  }
+
+  function relationForEvidence(text) {
+    if (/(例如|比如|譬如|诸如)/.test(text)) return '例如';
+    if (/(调查|研究|数据|统计|实验|报告|显示|表明)/.test(text)) return '数据';
+    if (/《|》|曾说|写道|指出/.test(text)) return '引文';
+    if (/年|世纪|年代/.test(text)) return '史实';
+    return '论据';
+  }
+
+  function relationForCounter(text) {
+    if (/(诚然|固然|有人认为|有人会|反对者|反方|不能一概)/.test(text)) return '让步';
+    return '反驳';
+  }
+
+  function extractQualifiers(text) {
+    const found = [];
+    const re = /(诚然|固然|不能一概[^。；，,]{0,8}|并非所有|大多数|多数|许多|很多|部分|少数|往往|通常|一般|一定程度上|在一定条件下|在[^。；，,]{1,18}?条件[^。；，,]{0,8}|未必|可能|有时|至少|哪怕)/g;
+    let m;
+    while ((m = re.exec(String(text || ''))) && found.length < 6) {
+      const value = String(m[1] || '').trim();
+      if (value && found.indexOf(value) === -1) found.push(value);
+    }
+    return found;
+  }
+
+  function briefWarrant(reasonText, claimText) {
+    const text = String(reasonText || '') + ' ' + String(claimText || '');
+    if (/(注意力|阅读|刷屏|短视频|算法|深度|专注)/.test(text)) {
+      if (/(被投喂|追问论据|观点|盲目|被动)/.test(reasonText)) {
+        return '判断力来自追问论据；长期被动接收观点，会让人失去核对理由的习惯。';
+      }
+      if (/(情绪|耐心|完整论证|表达)/.test(reasonText)) {
+        return '完整论证需要耐心；情绪化表达容易让人绕过理由、只追结论。';
+      }
+      return '注意力是理解的前提；持续的、完整的阅读，才可能形成独立判断。';
+    }
+    if (/(善行|积分|道德|奖励|银行|操行|善意)/.test(text)) {
+      return '外在奖励会改写行为动机；善意一旦可以兑换，就可能从“我想做”变成“为了得分”。';
+    }
+    if (/(AI|人工智能|工具|技术|写作|搜索|独立思考)/.test(text)) {
+      return '思考和写作的过程本身会塑造能力；把过程交给工具，也可能改变能力本身。';
+    }
+    if (/(规则|量化|评价|标准|考核|指标)/.test(text)) {
+      return '能被计量的通常是指标，不一定是目标；指标变成目的后，行为会围着数字转。';
+    }
+    return '把这条理由接到中心论点上，还需补一个隐含前提：……（请补成一句可检验的判断）';
+  }
+
+  function detectArticleStructure(body, reasons, counters, qualifiers) {
+    const text = String(body || '');
+    if (/(诚然|固然|不能一概|哪怕|虽然)/.test(text) && /(但是|然而|不过|但若|但如果|却)/.test(text)) {
+      return { id: 'dialectic', name: '思辨式', hint: '让步—转折—限定：先承认局部，再指出条件与代价。' };
+    }
+    if (counters.length && /(有人认为|有人会|反对者|反方|质疑|反驳)/.test(text)) {
+      return { id: 'rebuttal', name: '驳论式', hint: '先破后立：把对方判断摆出来，再反驳并立论。' };
+    }
+    if (/(首先|其次|再次|进一步|更重要的是|甚至)/.test(text)) {
+      return { id: 'progressive', name: '递进式', hint: '一条主干逐层深入：后一层回答前一层。' };
+    }
+    if (/(一方面|另一方面|相比|相较|相反|正面|反面)/.test(text)) {
+      return { id: 'compare', name: '对比式', hint: '两翼对照：用正面与反面的差异逼出判断。' };
+    }
+    return { id: 'classic', name: '总—分—总', hint: '先立判断，再分证，最后回扣。' };
+  }
+
+  function analyzeArticle(text) {
     const split = splitArticle(text);
-    if (!split.sentences.length) {
-      toast('没有识别到可拆分的句子。');
-      return;
-    }
-    const items = split.sentences.map(function (t, i) {
-      return { text: t, type: window.Workshop.classify(t), index: i };
+    const units = articleUnits(split);
+    if (!units.length) return null;
+    const body = split.body;
+    const items = units.map(function (u, i) {
+      return { text: u.text, order: i, sourceIndex: u.sourceIndex, type: window.Workshop.classify(u.text) };
     });
-    const used = new Set();
-    const claimCandidates = items.filter(function (x) {
-      return x.type === 'claim' && !isEvidenceSentence(x.text);
+    const evidenceFlag = items.map(function (x) { return isEvidenceSentence(x.text); });
+    let claimIndex = 0;
+    let best = -999;
+    items.forEach(function (it, i) {
+      let n = 0;
+      if (/^(因此|所以|可见|总之|综上|归根结底|由此可见)/.test(it.text)) n += 4;
+      if (/(我认为|我以为|在我看来|应该|应当|必须|不能|不是.*而是|关键在于|真正|需要|值得|反对|支持)/.test(it.text)) n += 3;
+      if (i === items.length - 1) n += 3;
+      if (i === 0) n += 1;
+      if (evidenceFlag[i]) n -= 5;
+      if (/(诚然|固然|有人认为|有人会|反对者|反方|质疑|难道|会不会)/.test(it.text)) n -= 4;
+      if (it.text.length >= 12 && it.text.length <= 110) n += 1;
+      if (n > best) { best = n; claimIndex = i; }
     });
-    const claimItem = claimCandidates.sort(function (a, b) {
-      const score = function (x) {
-        let n = 0;
-        if (/(认为|应该|不能|必须|不是.*而是|关键|真正|可见|因此|所以|只有|需要)/.test(x.text)) n += 3;
-        if (x.text.length >= 12 && x.text.length <= 90) n += 1;
-        return n;
-      };
-      return score(b) - score(a);
-    })[0] || items.find(function (x) { return !isEvidenceSentence(x.text); }) || items[0];
-    used.add(claimItem.index);
-
-    let reasonItems = items.filter(function (x) {
-      return x.index !== claimItem.index && !used.has(x.index) && x.type !== 'evidence' && !isEvidenceSentence(x.text) && /(因为|由于|首先|其次|再次|一方面|另一方面|如果|只有|意味着|这说明|因此|所以|需要|应该)/.test(x.text);
-    });
-    if (reasonItems.length < 2) {
-      reasonItems = reasonItems.concat(items.filter(function (x) {
-        return x.index !== claimItem.index && !used.has(x.index) && !isEvidenceSentence(x.text) && x.type !== 'counter';
-      })).filter(function (x, i, arr) { return arr.indexOf(x) === i; });
-    }
-    reasonItems = reasonItems.slice(0, 4);
-
-    const evidenceItems = items.filter(function (x) {
-      return !used.has(x.index) && (x.type === 'evidence' || isEvidenceSentence(x.text));
+    const claimItem = items[claimIndex];
+    const counterRe = /(诚然|固然|有人认为|有人会|反对者|反方|质疑|难道|会不会|不能一概|但若|但是|然而|不过|可是|但如果)/;
+    const counterItems = items.filter(function (x, i) {
+      return i !== claimIndex && counterRe.test(x.text);
+    }).slice(0, 4);
+    const counterOrders = new Set(counterItems.map(function (x) { return x.order; }));
+    const evidenceItems = items.filter(function (x, i) {
+      return i !== claimIndex && !counterOrders.has(x.order) && isEvidenceSentence(x.text);
     }).slice(0, 6);
-    const counterItems = items.filter(function (x) {
-      return !used.has(x.index) && !evidenceItems.includes(x) && (x.type === 'counter' || /(有人|反对|质疑|然而|但是|不过)/.test(x.text));
-    }).slice(0, 2);
-    const otherItems = items.filter(function (x) {
-      return !used.has(x.index) && !reasonItems.includes(x) && !evidenceItems.includes(x) && !counterItems.includes(x);
-    }).slice(0, 3);
+    const evidenceOrders = new Set(evidenceItems.map(function (x) { return x.order; }));
+    const reasonCandidates = items.filter(function (x, i) {
+      return i !== claimIndex && !counterOrders.has(x.order) && !evidenceOrders.has(x.order) && x.text.length >= 12;
+    }).map(function (x) {
+      let n = 0;
+      if (/(首先|其次|再次|进一步|一方面|另一方面)/.test(x.text)) n += 4;
+      if (/(却|但|因为|由于|如果|一旦|就会|意味着|说明|导致|需要|应该|不能|只有|才|习惯|代价|越来越|不再)/.test(x.text)) n += 3;
+      if (/(代价|后果|问题|风险|盲区|局限|本质|原因|机制|前提|盲点)/.test(x.text)) n += 2;
+      if (/(我们|人们|学生|读者|社会|学校|青年)/.test(x.text)) n += 1;
+      if (/(诚然|有人认为|反对|质疑|反方)/.test(x.text)) n -= 5;
+      if (/(例如|比如|数据显示|调查|研究)/.test(x.text)) n -= 2;
+      return { item: x, score: n };
+    }).sort(function (a, b) { return b.score - a.score; });
+    let selectedReasons = reasonCandidates.filter(function (x) { return x.score > 0; }).slice(0, 4).map(function (x) { return x.item; });
+    if (selectedReasons.length < 2) {
+      selectedReasons = selectedReasons.concat(items.filter(function (x, i) {
+        return i !== claimIndex && !counterOrders.has(x.order) && !evidenceOrders.has(x.order) && selectedReasons.indexOf(x) === -1;
+      }).slice(0, 2));
+    }
+    selectedReasons = selectedReasons.slice(0, 4).sort(function (a, b) { return a.order - b.order; });
+    const reasonOrderSet = new Set(selectedReasons.map(function (x) { return x.order; }));
+    const evidence = evidenceItems.filter(function (x) { return !reasonOrderSet.has(x.order); }).map(function (x) {
+      let reasonIndex = -1;
+      let nextReason = -1;
+      selectedReasons.forEach(function (r, i) {
+        if (r.order < x.order) reasonIndex = i;
+        if (nextReason === -1 && r.order > x.order) nextReason = i;
+      });
+      if (reasonIndex === -1) reasonIndex = nextReason;
+      return {
+        text: window.Workshop.summarize(x.text, 'evidence') || x.text,
+        full: x.text,
+        order: x.order,
+        reasonIndex: reasonIndex,
+        relation: relationForEvidence(x.text)
+      };
+    });
+    const reasons = selectedReasons.map(function (x, i) {
+      return {
+        text: conciseReason(x.text) || window.Workshop.summarize(x.text, 'reason') || x.text,
+        full: x.text,
+        order: i + 1,
+        relation: relationForReason(x.text),
+        warrant: briefWarrant(x.text, claimItem.text)
+      };
+    });
+    const counters = counterItems.map(function (x) {
+      return { text: window.Workshop.summarize(x.text, 'counter') || x.text, full: x.text, relation: relationForCounter(x.text) };
+    });
+    const qualifiers = extractQualifiers(body);
+    const structure = detectArticleStructure(body, reasons, counters, qualifiers);
+    const claim = {
+      text: conciseClaim(claimItem.text) || window.Workshop.summarize(claimItem.text, 'claim') || claimItem.text,
+      full: claimItem.text
+    };
+    const warrants = reasons.map(function (r, i) { return { reasonIndex: i, text: r.warrant }; });
+    const diagnostics = [];
+    if (reasons.length < 2) diagnostics.push({ level: 'warn', text: '只识别到一条分论点；论证还撑不起全文，请补第二条不同角度的理由。' });
+    if (!evidence.length) {
+      diagnostics.push({ level: 'warn', text: '没有识别到具体数据、人物或事例；文章的证据主要是现象描述和主观阐发，这是当前最需要补的一环（可在图上标 ✗）。' });
+    } else {
+      const bareReasons = reasons.filter(function (r, i) { return !evidence.some(function (e) { return e.reasonIndex === i; }); });
+      if (bareReasons.length) diagnostics.push({ level: 'warn', text: '有 ' + bareReasons.length + ' 条分论点暂时找不到对应论据；请补材料，或说明为什么不需要。' });
+    }
+    if (!qualifiers.length) diagnostics.push({ level: 'tip', text: '没有识别到限定词或让步（如“往往”“在一定程度上”“诚然”）。结论容易说得太满。' });
+    if (!counters.length) diagnostics.push({ level: 'tip', text: '没有反方或让步；论证是单边的。加一句“有人可能会说……”并回应，会更稳。' });
+    if (/(\d|二十分钟|每天|分钟|百分比|倍)/.test(claimItem.text)) {
+      diagnostics.push({ level: 'tip', text: '中心论点里出现了具体数字或行动时长；它们不是数据论据，若作为建议，要说明条件，不能当成证明。' });
+    }
+    diagnostics.push({ level: 'tip', text: '隐含前提按关键词和衔接词推测，必须人工核对：它是论据通向论点的“桥”，也最容易被跳过。' });
+    if (!diagnostics.length) diagnostics.push({ level: 'good', text: '中心论点、分论点、论据、限定和反驳都已识别，结构基本完整。' });
+    const stats = {
+      claim: 1, reasons: reasons.length, evidence: evidence.length, warrants: warrants.length,
+      qualifiers: qualifiers.length, counters: counters.length
+    };
+    return {
+      title: split.title,
+      body: body,
+      claim: claim,
+      reasons: reasons,
+      evidence: evidence,
+      warrants: warrants,
+      qualifiers: qualifiers,
+      counters: counters,
+      structure: structure,
+      diagnostics: diagnostics.slice(0, 7),
+      stats: stats,
+      ruleNote: '本地规则初抽 · 请人工核对'
+    };
+  }
 
+  function toulminEvidenceHTML(a, preview) {
+    const warrants = a.warrants || [];
+    const qualifiers = a.qualifiers || [];
+    const counters = a.counters || [];
+    const diagnostics = a.diagnostics || [];
+    const claim = a.claim || {};
+    const structure = a.structure || {};
+    const head = '<div class="toulmin-head"><div><span class="toulmin-kicker">TOULMIN · 论证初抽</span><b>' + esc(structure.name || '总—分—总') + '</b><small>' + esc(structure.hint || '') + '</small></div>' +
+      (preview ? '<button type="button" class="btn btn-ghost btn-mini" data-action="copy-mermaid">复制 Mermaid</button>' : '') + '</div>';
+    const claimHTML = preview ? '<div class="toulmin-claim"><span>中心论点</span><p>' + esc(claim.text || '') + '</p></div>' : '';
+    const reasonsHTML = (preview && (a.reasons || []).length)
+      ? '<div class="toulmin-reasons">' + a.reasons.map(function (r, i) {
+          return '<div class="toulmin-reason"><span>分论点 ' + (i + 1) + ' · ' + esc(r.relation || '理由') + '</span><p>' + esc(r.text) + '</p></div>';
+        }).join('') + '</div>'
+      : '';
+    const grid = '<div class="toulmin-grid">' +
+      '<div class="toulmin-cell"><span>隐含前提</span>' + (warrants.length ? warrants.map(function (w) {
+        return '<p><em>分论点 ' + (w.reasonIndex + 1) + '</em>' + esc(w.text) + '</p>';
+      }).join('') : '<p>暂未识别。</p>') + '</div>' +
+      '<div class="toulmin-cell"><span>限定 / 让步</span>' + (qualifiers.length ? '<p>' + esc(qualifiers.join('；')) + '</p>' : '<p>暂未识别。</p>') + '</div>' +
+      '<div class="toulmin-cell"><span>反驳 / 让步</span>' + (counters.length ? counters.map(function (c) {
+        return '<p><em>' + esc(c.relation || '反驳') + '</em>' + esc(c.text) + '</p>';
+      }).join('') : '<p>暂未识别。</p>') + '</div>' +
+      '</div>';
+    const diags = diagnostics.length ? '<ul class="toulmin-diagnostics">' + diagnostics.map(function (d) { return '<li class="issue-' + esc(d.level) + '">' + esc(d.text) + '</li>'; }).join('') + '</ul>' : '';
+    const note = '<p class="toulmin-note">' + esc(a.ruleNote || '本地规则初抽 · 请人工核对') + '</p>';
+    if (preview) {
+      return '<section class="toulmin-panel toulmin-panel--preview">' + head + claimHTML + reasonsHTML + grid + diags + note + '</section>';
+    }
+    return '<details class="toulmin-panel toulmin-details">' +
+      '<summary class="toulmin-summary"><span class="toulmin-kicker">TOULMIN</span><b>' + esc(structure.name || '总—分—总') + '</b><span class="toulmin-summary-stats">隐含前提 ' + warrants.length + ' · 限定 ' + qualifiers.length + ' · 反驳 ' + counters.length + '</span><span class="toulmin-expand">展开核对</span></summary>' +
+      '<div class="toulmin-detail-body">' + head + grid + diags + note + '<div class="toulmin-actions"><button type="button" class="btn btn-ghost btn-mini" data-action="copy-mermaid">复制 Mermaid</button></div></div>' +
+      '</details>';
+  }
+
+  function articlePreviewHTML(a) {
+    return '<div class="import-preview">' +
+      '<p class="import-note">先核对 Toulmin 初抽，再生成导图。结构、隐含前提和缺口都是本地规则判断，生成后可以改卡片。</p>' +
+      toulminEvidenceHTML(a, true) +
+      '<div class="export-actions"><button type="button" class="btn btn-primary" data-action="apply-article">生成思维导图</button><button type="button" class="btn btn-ghost" data-action="back-import">重新粘贴</button><button type="button" class="btn btn-ghost" data-action="close-import">取消</button></div>' +
+      '</div>';
+  }
+
+  function applyArticleAnalysis(a) {
+    if (!a || !a.claim) return;
+    if (S.workshop && S.workshop.mode && !confirm('从文章梳理会替换当前聊天和思路图，确定吗？')) return;
+    const nodes = [];
     const claimId = wsId('n');
-    const nodes = [{
-      id: claimId,
-      type: 'claim',
-      text: window.Workshop.summarize(claimItem.text, 'claim') || claimItem.text,
-      full: claimItem.text,
-      suggestedType: 'claim',
-      parentId: null,
-      order: 0,
-      createdAt: Date.now()
-    }];
+    const claimNode = {
+      id: claimId, type: 'claim', text: a.claim.text, full: a.claim.full,
+      suggestedType: 'claim', parentId: null, order: 0, relation: '中心论点', createdAt: Date.now()
+    };
+    nodes.push(claimNode);
     const reasonIds = [];
-    reasonItems.forEach(function (r, i) {
+    (a.reasons || []).forEach(function (r, i) {
       const id = wsId('n');
       reasonIds.push(id);
-      nodes.push({
-        id: id, type: 'reason',
-        text: window.Workshop.summarize(r.text, 'reason') || r.text,
-        full: r.text, suggestedType: 'reason', parentId: claimId, order: i + 1, createdAt: Date.now()
-      });
+      nodes.push({ id: id, type: 'reason', text: r.text, full: r.full, suggestedType: 'reason', parentId: claimId, order: i + 1, relation: r.relation || '理由', createdAt: Date.now() });
     });
-    evidenceItems.forEach(function (e, i) {
-      let parentId = null;
-      if (reasonIds.length) {
-        let best = -1;
-        reasonItems.forEach(function (r, j) { if (r.index < e.index) best = j; });
-        parentId = reasonIds[best >= 0 ? best : 0];
-      }
-      nodes.push({
-        id: wsId('n'), type: 'evidence',
-        text: window.Workshop.summarize(e.text, 'evidence') || e.text,
-        full: e.text, suggestedType: 'evidence', parentId: parentId, order: i + 1, createdAt: Date.now()
-      });
+    (a.evidence || []).forEach(function (e, i) {
+      const parentId = e.reasonIndex >= 0 && reasonIds[e.reasonIndex] ? reasonIds[e.reasonIndex] : null;
+      nodes.push({ id: wsId('n'), type: 'evidence', text: e.text, full: e.full, suggestedType: 'evidence', parentId: parentId, order: i + 1, relation: e.relation || '论据', createdAt: Date.now() });
     });
-    counterItems.forEach(function (c, i) {
-      nodes.push({ id: wsId('n'), type: 'counter', text: window.Workshop.summarize(c.text, 'counter') || c.text, full: c.text, suggestedType: 'counter', parentId: null, order: i + 1, createdAt: Date.now() });
+    (a.counters || []).forEach(function (c, i) {
+      nodes.push({ id: wsId('n'), type: 'counter', text: c.text, full: c.full, suggestedType: 'counter', parentId: null, order: i + 1, relation: c.relation || '反驳', createdAt: Date.now() });
     });
-    otherItems.forEach(function (o, i) {
-      nodes.push({ id: wsId('n'), type: 'other', text: window.Workshop.summarize(o.text, 'other') || o.text, full: o.text, suggestedType: 'other', parentId: null, order: i + 1, createdAt: Date.now() });
-    });
-
-    S.workshop = blankWorkshop(split.body, split.title);
+    S.workshop = blankWorkshop(a.body, a.title);
     S.workshop.mode = 'thesis-first';
-    S.workshop.thesis = nodes[0].text;
+    S.workshop.thesis = claimNode.text;
     S.workshop.nodes = nodes;
+    S.workshop.articleAnalysis = {
+      structure: a.structure, claim: a.claim, reasons: a.reasons, evidence: a.evidence,
+      warrants: a.warrants, qualifiers: a.qualifiers, counters: a.counters,
+      diagnostics: a.diagnostics, stats: a.stats, ruleNote: a.ruleNote, title: a.title
+    };
     S.workshop.messages = [{
       id: wsId('m'), role: 'ai',
-      text: '我从文章里先拆出中心论点、分论点、论据和反方。卡片是概括，双击可以改；论据的来源还要你核对。'
+      text: '我按 Toulmin 先抽了一版：' + (a.structure ? a.structure.name : '总分总') + '。中心论点、分论点、论据和反方已放上导图；隐含前提、限定和缺口在上面的 Toulmin 面板里。请重点核对隐含前提和论据来源。'
     }];
     S.workshop.createdAt = Date.now();
     ui.importOpen = false;
     ui.importText = '';
+    ui.importPreview = null;
     ui.materialReady = false;
     ui.selectedNodeId = claimId;
     ui.chatDraft = '';
@@ -809,7 +1035,62 @@
     future = [];
     save();
     render();
-    toast('已梳理成思维导图。');
+    toast('已按 Toulmin 生成思维导图。');
+  }
+
+  function mermaidSafe(text) {
+    return String(text || '').replace(/["|]/g, ' ').replace(/[()（）\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  }
+
+  function mermaidForAnalysis(a) {
+    if (!a || !a.claim) return '';
+    const lines = ['mindmap', '  root((' + mermaidSafe(a.claim.text) + '))'];
+    let evidenceNo = 0;
+    (a.reasons || []).forEach(function (r, i) {
+      lines.push('    r' + (i + 1) + '["' + mermaidSafe(r.text) + '"]');
+      (a.warrants || []).filter(function (w) { return w.reasonIndex === i; }).forEach(function (w) {
+        lines.push('      w' + (i + 1) + '["隐含前提：' + mermaidSafe(w.text) + '"]');
+      });
+      (a.evidence || []).filter(function (e) { return e.reasonIndex === i; }).forEach(function (e) {
+        evidenceNo += 1;
+        lines.push('      e' + evidenceNo + '["' + mermaidSafe(e.text) + '"]');
+      });
+    });
+    (a.counters || []).forEach(function (c, i) {
+      lines.push('    c' + (i + 1) + '["' + mermaidSafe((c.relation || '反驳') + '：' + c.text) + '"]');
+    });
+    return lines.join('\n');
+  }
+
+  function mermaidForWorkshop(ws) {
+    if (!ws) return '';
+    if (ws.articleAnalysis) return mermaidForAnalysis(ws.articleAnalysis);
+    const claim = wsClaim(ws);
+    if (!claim) return '';
+    const lines = ['mindmap', '  root((' + mermaidSafe(claim.text) + '))'];
+    let evidenceNo = 0;
+    wsReasons(ws).forEach(function (r, i) {
+      lines.push('    r' + (i + 1) + '["' + mermaidSafe(r.text) + '"]');
+      wsEvidence(ws).filter(function (e) { return e.parentId === r.id; }).forEach(function (e) {
+        evidenceNo += 1;
+        lines.push('      e' + evidenceNo + '["' + mermaidSafe(e.text) + '"]');
+      });
+    });
+    ws.nodes.filter(function (n) { return n.type === 'counter'; }).forEach(function (n, i) {
+      lines.push('    c' + (i + 1) + '["' + mermaidSafe(n.text) + '"]');
+    });
+    return lines.join('\n');
+  }
+
+  function importArticle(text) {
+    const analysis = analyzeArticle(text);
+    if (!analysis) {
+      toast('没有识别到可拆分的句子。');
+      return;
+    }
+    ui.importText = text;
+    ui.importPreview = analysis;
+    render();
   }
 
   /* ---------------- 构思台 ---------------- */
@@ -972,7 +1253,8 @@
 
     return (
       '<section class="board-panel">' +
-      '<div class="board-head"><div><b>思路图</b></div></div>' +
+      '<div class="board-head"><div><b>思路图</b></div><div class="board-head-note">' + (ws.articleAnalysis ? 'Toulmin 初抽' : '边搭边改') + '</div></div>' +
+      (ws.articleAnalysis ? toulminEvidenceHTML(ws.articleAnalysis, false) : '') +
       '<div class="mindmap-scroll">' +
       '<div class="mindmap-canvas">' +
       '<svg class="board-links" aria-hidden="true"></svg>' +
@@ -1014,7 +1296,7 @@
       : '<p class="node-text">' + esc(node.text) + '</p>' +
         (node.type === 'evidence' && node.source ? '<div class="node-source" title="' + esc(node.source) + '">来源：' + esc(node.source) + '</div>' : '');
     return (
-      '<article class="node-card type-' + node.type + (selected ? ' is-selected' : '') + (editing ? ' is-editing' : '') + '" tabindex="0" data-node-id="' + node.id + '" aria-label="' + esc(typeLabel + '：' + node.text) + '">' +
+      '<article class="node-card type-' + node.type + (selected ? ' is-selected' : '') + (editing ? ' is-editing' : '') + '" tabindex="0" data-node-id="' + node.id + '" data-relation="' + esc(node.relation || '') + '" aria-label="' + esc(typeLabel + '：' + node.text) + '">' +
       '<span class="drag-handle" data-drag-handle="true" title="拖动卡片" aria-label="拖动卡片">⠿</span>' +
       '<div class="node-content">' +
       '<div class="node-meta"><span class="node-type">' + typeLabel + '</span>' + parentLabel + suggested + '</div>' +
@@ -1796,14 +2078,16 @@
     if (action === 'open-import') {
       ui.importOpen = true;
       ui.importText = '';
+      ui.importPreview = null;
       render();
       const input = document.getElementById('import-article');
       if (input) input.focus();
       return;
     }
     if (action === 'close-import') {
-      if (e.target.closest('.import-modal') && !e.target.closest('.modal-close')) return;
+      if (e.target.closest('.import-modal') && !e.target.closest('[data-action="close-import"]')) return;
       ui.importOpen = false;
+      ui.importPreview = null;
       render();
       return;
     }
@@ -1816,6 +2100,31 @@
         return;
       }
       importArticle(text);
+      return;
+    }
+    if (action === 'apply-article') {
+      if (ui.importPreview) applyArticleAnalysis(ui.importPreview);
+      return;
+    }
+    if (action === 'back-import') {
+      ui.importPreview = null;
+      render();
+      const input = document.getElementById('import-article');
+      if (input) input.focus();
+      return;
+    }
+    if (action === 'copy-mermaid') {
+      const code = (ui.importOpen && ui.importPreview) ? mermaidForAnalysis(ui.importPreview) : mermaidForWorkshop(ensureWorkshop());
+      if (!code) {
+        toast('还没有可导出的思维导图。');
+        return;
+      }
+      const done = function () { toast('Mermaid 代码已复制，可粘贴到 XMind 或支持 Mermaid 的工具。'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(function () { toast('复制失败，请重试。'); });
+      } else {
+        toast('当前浏览器不支持自动复制。');
+      }
       return;
     }
     if (action === 'quick-score') {
@@ -2295,7 +2604,7 @@
     if (e.key === 'Escape') {
       if (ui.showExport) { closeExport(); return; }
       if (ui.titleOpen) { ui.titleOpen = false; render(); return; }
-      if (ui.importOpen) { ui.importOpen = false; render(); return; }
+      if (ui.importOpen) { ui.importOpen = false; ui.importPreview = null; render(); return; }
       if (ui.scoreOpen) { ui.scoreOpen = false; render(); return; }
       if (ui.helpOpen) { ui.helpOpen = false; render(); return; }
       if (ui.editingNodeId) { cancelEdit(); return; }
