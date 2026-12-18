@@ -394,6 +394,7 @@
   }
 
   function render() {
+    document.querySelectorAll('body > .evidence-fab').forEach(function (n) { n.remove(); });
     const prevRects = captureCardRects();
     const content = ui.view === 'admin' ? adminHTML() : workshopHTML();
     const landing = ui.view === 'workshop' && !(S.workshop && S.workshop.mode);
@@ -406,6 +407,8 @@
       scoreModalHTML() +
       (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '') +
       (ui.view === 'workshop' && S.workshop && S.workshop.mode ? '<div class="print-root" aria-hidden="true">' + outlineSheetHTML(S.workshop) + '</div>' : '');
+    const evidenceFab = app.querySelector('.evidence-fab');
+    if (evidenceFab) document.body.appendChild(evidenceFab);
     if (ui.chatDraft) {
       const input = document.getElementById('chat-input');
       if (input) input.value = ui.chatDraft;
@@ -479,7 +482,16 @@
 
   function evidenceFabHTML(ws) {
     if (!ws.mode || ui.evidenceOpen) return '';
-    return '<button type="button" class="evidence-fab" data-action="open-evidence" title="论据助手">论据助手</button>';
+    return '<button type="button" class="evidence-fab" data-action="open-evidence" aria-label="打开论据助手" title="论据助手">' +
+      '<span class="evidence-fab-label">论据助手</span>' +
+      '<span class="evidence-orb" aria-hidden="true">' +
+        '<span class="ev-orb-shine"></span>' +
+        '<span class="ev-orbit"></span>' +
+        '<span class="ev-eye ev-eye--left"></span>' +
+        '<span class="ev-eye ev-eye--right"></span>' +
+        '<span class="ev-smile"></span>' +
+      '</span>' +
+      '</button>';
   }
 
   function evidenceById(id) {
@@ -1258,7 +1270,7 @@
       '<div class="material-banner"><span class="material-label">作文材料</span><p class="material-text">' + esc(ws.material || '') + '</p></div>' +
       '<div class="workshop-actions">' +
       '<button type="button" class="btn btn-primary" data-action="check-structure">检查结构 / 找茬<span class="btn-arrow">→</span></button>' +
-      '<button type="button" class="btn btn-ghost" data-action="quick-score">快速定档</button>' +
+      (teacherUnlocked ? '' : '<button type="button" class="btn btn-ghost" data-action="quick-score">快速定档</button>') +
       '<button type="button" class="btn btn-ghost" data-action="synthesize">' + (ws.mode === 'ideas-first' ? '汇总成论点' : '查看 / 修改论点') + '</button>' +
       '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
       '<button type="button" class="btn btn-ghost" data-action="open-import">从文章梳理</button>' +
@@ -1870,9 +1882,7 @@
     const report = window.Workshop.check(ws);
     const body = ws.nodes.map(function (n) { return (n.text || '') + ' ' + (n.full || ''); }).join(' ') + ' ' + (ws.title || '');
     const sample = (rubric.sample || '').trim();
-    if (!sample) {
-      return { error: '请老师先在“教师设置”里填写范文和评分标准。' };
-    }
+    const hasSample = !!sample;
     const bodySet = bigramSet(body);
     const sampleSet = bigramSet(sample);
     const sampleSim = overlapOf(bodySet, sampleSet);
@@ -1894,14 +1904,16 @@
     const claimSet = bigramSet(claim ? claim.text : '');
     const topicSim = claimSet.size ? overlapOf(claimSet, materialSet) : 0;
     const onTopic = !!claim && (!(ws.material || '').trim() || topicSim >= 0.05);
-    const raw = report.score * 0.70 + sampleSim * 100 * 0.15 + coverage * 100 * 0.15;
+    const raw = hasSample
+      ? report.score * 0.70 + sampleSim * 100 * 0.15 + coverage * 100 * 0.15
+      : report.score * 0.82 + coverage * 100 * 0.18;
     let score = Math.round(20 + raw * 0.2);
     score = Math.max(0, Math.min(40, score));
     if (!onTopic) score = Math.min(28, score);
     else score = Math.max(29, score);
     const bands = rubric.bands.slice().sort(function (a, b) { return b.min - a.min; });
     const band = bands.find(function (b) { return score >= b.min; }) || bands[bands.length - 1];
-    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage, onTopic: onTopic, topicSim: topicSim };
+    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage, onTopic: onTopic, topicSim: topicSim, hasSample: hasSample };
   }
 
   function scoreModalHTML() {
@@ -1912,7 +1924,7 @@
       : '<div class="score-band"><span>' + esc(r.band.name) + '</span><b>' + r.score + '</b><small>/ 40</small></div>' +
         '<div class="score-metrics">' +
         '<div><span>结构</span><b>' + r.structure + '</b></div>' +
-        '<div><span>范文贴合</span><b>' + Math.round(r.sampleSim * 100) + '%</b></div>' +
+        '<div><span>范文贴合</span><b>' + (r.hasSample ? Math.round(r.sampleSim * 100) + '%' : '—') + '</b></div>' +
         '<div><span>标准覆盖</span><b>' + Math.round(r.coverage * 100) + '%</b></div>' +
         '<div><span>切题</span><b>' + (r.onTopic ? '是' : '否') + '</b></div>' +
         '</div>' +
@@ -2031,7 +2043,7 @@
     if (!teacherUnlocked) return teacherGateHTML();
     return (
       '<div class="admin-head"><div class="admin-kicker">教师设置</div><h2 class="level-tag">课堂设置</h2></div>' +
-      rubricEditorHTML() +
+      '<section class="admin-section teacher-note"><h3>教师设置</h3><p>快速定档是学生功能，不需要教师配置。这里只保留本机备份和导入；教师仍可查看学生提交的反馈与最终评分。</p></section>' +
       '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button><button type="button" class="btn btn-ghost" data-action="export-backup">下载全部备份</button><button type="button" class="btn btn-ghost" data-action="choose-backup">导入备份</button><input id="backup-file" type="file" accept="application/json,.json" hidden /></div>'
     );
   }
@@ -2272,15 +2284,15 @@
       return;
     }
     if (action === 'quick-score') {
+      if (teacherUnlocked) {
+        toast('快速定档是学生功能；教师请在学生入口查看。');
+        return;
+      }
       if (!wsClaim(ensureWorkshop())) {
         toast('先有中心论点，再快速定档。');
         return;
       }
-      if (!(rubric.sample || '').trim()) {
-        ui.scoreResult = { error: '请老师先在“教师设置”里填写范文和评分标准。' };
-      } else {
-        ui.scoreResult = scoreWorkshop(ensureWorkshop());
-      }
+      ui.scoreResult = scoreWorkshop(ensureWorkshop());
       ui.scoreOpen = true;
       render();
       return;
