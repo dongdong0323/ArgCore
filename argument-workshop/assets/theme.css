@@ -1,0 +1,426 @@
+/* =========================================================
+   ArgCore · 中国传统色 × 全玻璃主题
+   颜色取自：朱砂、胭脂、鎏金、青瓷、黛青、玄青、宣纸、赭石、紫檀。
+   本文件只覆盖视觉，不改动结构、路由或数据。
+   ========================================================= */
+
+:root {
+  --cn-cinnabar: #b44936;
+  --cn-cinnabar-deep: #8d3324;
+  --cn-rouge: #963d34;
+  --cn-gold: #c8a567;
+  --cn-gold-soft: #d9bd82;
+  --cn-jade: #7fa99b;
+  --cn-jade-deep: #3f615b;
+  --cn-dai: #355550;
+  --cn-xuan: #f3ecdc;
+  --cn-ink: #17211f;
+  --cn-ochre: #b07b49;
+  --cn-plum: #8a5f74;
+  --cn-night: #0d1413;
+  --cn-night-2: #14201e;
+  --cn-sheen: rgba(255, 247, 226, 0.13);
+  --cn-sheen-soft: rgba(255, 247, 226, 0.06);
+  --cn-glass: rgba(21, 32, 29, 0.58);
+  --cn-glass-strong: rgba(15, 24, 22, 0.76);
+  --cn-glass-soft: rgba(21, 32, 29, 0.38);
+  --cn-border: rgba(231, 211, 170, 0.18);
+  --cn-border-strong: rgba(231, 211, 170, 0.30);
+  --cn-field: rgba(8, 14, 13, 0.34);
+  --cn-shadow: 0 26px 72px -34px rgba(0, 0, 0, 0.85);
+  --cn-ease: cubic-bezier(.22, .8, .22, 1);
+}
+
+html[data-theme="dark"] {
+  --paper: #0c1413;
+  --paper-deep: #111c19;
+  --card: rgba(24, 36, 33, 0.58);
+  --ink: #f2ecdd;
+  --ink-soft: #b8b9a9;
+  --ink-faint: #8b978c;
+  --line: rgba(231, 211, 170, 0.17);
+  --line-soft: rgba(231, 211, 170, 0.09);
+  --red: #b44936;
+  --red-deep: #8d3324;
+  --red-pale: rgba(180, 73, 54, 0.14);
+  --gold: #c8a567;
+  --gold-pale: rgba(200, 165, 103, 0.13);
+  --green: #7fa99b;
+  --green-pale: rgba(127, 169, 155, 0.13);
+  --glass-panel: rgba(21, 32, 29, 0.58);
+  --glass-strong: rgba(15, 24, 22, 0.78);
+  --glass-border: rgba(231, 211, 170, 0.18);
+  --glass-highlight: rgba(255, 247, 226, 0.10);
+  --header-bg: rgba(12, 20, 18, 0.68);
+  --panel-bg: rgba(21, 32, 29, 0.58);
+  --panel-border: rgba(231, 211, 170, 0.17);
+}
+
+html[data-theme="light"] {
+  --paper: #f3ecdc;
+  --paper-deep: #ede4d3;
+  --card: rgba(255, 251, 242, 0.58);
+  --ink: #24322d;
+  --ink-soft: #53635a;
+  --ink-faint: #78867d;
+  --line: rgba(47, 70, 60, 0.19);
+  --line-soft: rgba(47, 70, 60, 0.10);
+  --red: #a74632;
+  --red-deep: #843323;
+  --red-pale: rgba(167, 70, 50, 0.10);
+  --gold: #b08a47;
+  --gold-pale: rgba(176, 138, 71, 0.12);
+  --green: #5c8172;
+  --green-pale: rgba(92, 129, 114, 0.11);
+  --glass-panel: rgba(255, 250, 239, 0.50);
+  --glass-strong: rgba(255, 251, 242, 0.74);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-highlight: rgba(255, 255, 255, 0.86);
+  --header-bg: rgba(252, 247, 236, 0.64);
+  --panel-bg: rgba(255, 250, 239, 0.52);
+  --panel-border: rgba(255, 255, 255, 0.70);
+  --cn-glass: rgba(255, 250, 239, 0.50);
+  --cn-glass-strong: rgba(255, 251, 242, 0.74);
+  --cn-glass-soft: rgba(255, 250, 239, 0.34);
+  --cn-border: rgba(255, 255, 255, 0.72);
+  --cn-border-strong: rgba(255, 255, 255, 0.90);
+  --cn-field: rgba(255, 255, 255, 0.48);
+  --cn-sheen: rgba(255, 255, 255, 0.55);
+  --cn-sheen-soft: rgba(255, 255, 255, 0.24);
+}
+
+/* ---------------- 背景：玄青 / 宣纸，青瓷与鎏金微光 ---------------- */
+html[data-theme="dark"] body {
+  color: var(--ink);
+  background-color: #0b1211;
+  background-image:
+    radial-gradient(1000px 600px at 50% -12%, rgba(70, 111, 101, 0.26), transparent 62%),
+    radial-gradient(760px 520px at 92% 14%, rgba(198, 161, 91, 0.12), transparent 62%),
+    radial-gradient(720px 520px at 5% 84%, rgba(159, 62, 45, 0.12), transparent 66%);
+  background-attachment: fixed;
+}
+html[data-theme="light"] body {
+  color: var(--ink);
+  background-color: #f2e9d8;
+  background-image:
+    radial-gradient(1000px 600px at 50% -12%, rgba(127, 169, 155, 0.26), transparent 62%),
+    radial-gradient(760px 520px at 92% 14%, rgba(200, 165, 103, 0.18), transparent 62%),
+    radial-gradient(720px 520px at 5% 84%, rgba(180, 73, 54, 0.08), transparent 66%);
+  background-attachment: fixed;
+}
+html[data-theme] #app {
+  background: linear-gradient(145deg, var(--cn-glass-strong), var(--cn-glass-soft)) !important;
+  border: 1px solid var(--cn-border) !important;
+  border-radius: 26px !important;
+  box-shadow: 0 42px 120px -52px rgba(0, 0, 0, 0.80), inset 0 1px 0 var(--cn-border-strong) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(120%);
+  backdrop-filter: blur(28px) saturate(120%);
+}
+html[data-theme] ::selection { background: var(--red-pale); }
+
+/* ---------------- 全站玻璃表面 ---------------- */
+html[data-theme] :is(
+  .site-top, .masthead, .hero, .sec--alt, .site-foot2, .site-foot,
+  .path-card, .pain-card, .prod-card, .peek-card, .use-card,
+  .mat-head, .mat-lab, .mat-game, .mat-card, .mat-angle, .mat-block,
+  .prod-card, .card, .site-card,
+  .sp-topic-card, .sp-item, .sp-item-head, .sp-body, .coach-panel, .coach-fab, .coach-method, .coach-role,
+  .tp-prompt-card, .tp-stance-card, .tp-method-card, .tp-lab, .tp-check-block,
+  .board-panel, .chat-panel, .prompt-card, .stepbar, .mode-card, .node-card,
+  .chat-bubble, .chat-input, .candidate-panel, .topic-card,
+  .selection-bar, .report-dock, .evidence-drawer, .admin-card, .admin-section,
+  .help-modal, .export-modal, .title-modal, .import-modal, .score-modal
+) {
+  background: linear-gradient(145deg, var(--cn-sheen), transparent 45%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
+  backdrop-filter: blur(20px) saturate(125%);
+  box-shadow: var(--cn-shadow), inset 0 1px 0 var(--cn-border-strong);
+}
+html[data-theme] :is(.site-top, .masthead) {
+  background: var(--cn-glass-strong) !important;
+  border-bottom: 1px solid var(--cn-border) !important;
+  box-shadow: 0 12px 40px -26px rgba(0, 0, 0, 0.7);
+}
+html[data-theme] :is(.hero) {
+  max-width: 1120px;
+  margin: 20px auto 0;
+  border: 1px solid var(--cn-border);
+  border-radius: 28px;
+}
+html[data-theme] :is(.sec--alt) {
+  background: var(--cn-glass-soft) !important;
+  border-top: 1px solid var(--cn-border);
+  border-bottom: 1px solid var(--cn-border);
+}
+html[data-theme] :is(.mat-card-head, .sp-item-head) {
+  background: transparent !important;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-theme] :is(.mat-card.is-open) {
+  border-color: var(--cn-border-strong) !important;
+  box-shadow: 0 24px 70px -34px rgba(0, 0, 0, 0.62), 0 0 0 1px var(--cn-border) inset;
+}
+
+/* ---------------- 玻璃按钮与输入 ---------------- */
+html[data-theme] :is(
+  .site-btn, .btn, .bar-btn, .mat-filter, .site-back, .site-nav-btn, .theme-toggle,
+  .tool-btn, .text-btn, .header-library, .chat-chip, .game-card, .site-home-btn,
+  .tp-tab, .tp-read-mode, .sp-filter, .site-btn--ghost, .btn-ghost
+) {
+  background: linear-gradient(145deg, var(--cn-sheen-soft), transparent 55%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  color: var(--ink-soft) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+  box-shadow: 0 10px 26px -20px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--cn-border-strong);
+}
+html[data-theme] :is(
+  .site-btn--primary, .btn-primary, .btn-send, .bar-btn.bar-claim,
+  .mat-filter.is-on, .tp-tab.is-on, .tp-read-mode.is-on, .sp-filter.is-on,
+  .site-seal, .brand-seal, .hero-seal, .sp-topic-seal, .path-seal
+) {
+  background: linear-gradient(145deg, rgba(196, 86, 63, 0.96), rgba(132, 47, 34, 0.96)) !important;
+  border-color: rgba(255, 236, 199, 0.32) !important;
+  color: #fff8ec !important;
+  box-shadow: 0 18px 44px -18px rgba(132, 47, 34, 0.85), inset 0 1px 0 rgba(255, 248, 232, 0.22) !important;
+}
+html[data-theme] :is(.site-btn--primary, .btn-primary, .btn-send, .bar-btn.bar-claim):hover,
+html[data-theme] :is(.site-btn--primary, .btn-primary, .btn-send, .bar-btn.bar-claim):focus-visible {
+  color: #fff8ec !important;
+  filter: brightness(1.06);
+}
+html[data-theme] :is(.site-btn, .btn, .bar-btn, .mat-filter, .site-back, .site-nav-btn, .game-card, .tp-tab, .tp-read-mode):hover {
+  color: var(--cn-gold-soft) !important;
+  border-color: var(--cn-border-strong) !important;
+}
+html[data-theme] :is(.site-btn, .btn, .bar-btn, .mat-filter, .site-back, .game-card, .tp-tab, .tp-read-mode):active {
+  transform: scale(0.97);
+}
+html[data-theme] :is(
+  input[type="text"], input[type="number"], input[type="password"], textarea, select
+) {
+  background: var(--cn-field) !important;
+  border-color: var(--cn-border) !important;
+  color: var(--ink) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+html[data-theme] :is(input, textarea, select):focus {
+  border-color: var(--cn-gold) !important;
+  box-shadow: 0 0 0 3px rgba(200, 165, 103, 0.14) !important;
+  outline: none;
+}
+html[data-theme] :is(.mat-filter, .tp-tab, .tp-read-mode, .site-nav-btn, .chat-chip) {
+  color: var(--ink-soft) !important;
+}
+html[data-theme] :is(.mat-card.is-open .mat-body, .sp-item.is-open .sp-body) {
+  animation: cnReveal 0.28s var(--cn-ease) both;
+}
+html[data-theme] :is(.mat-filter.is-on, .tp-tab.is-on, .tp-read-mode.is-on, .mat-filter.is-on:hover) {
+  color: #fff8ec !important;
+}
+
+/* ---------------- 行文强调：金 / 青 / 紫 ---------------- */
+html[data-theme] :is(.node-card.type-evidence) {
+  background: linear-gradient(145deg, rgba(176, 123, 73, 0.20), transparent 60%), var(--cn-glass) !important;
+  border-color: rgba(200, 165, 103, 0.34) !important;
+}
+html[data-theme] :is(.node-card.type-counter) {
+  background: linear-gradient(145deg, rgba(138, 95, 116, 0.20), transparent 60%), var(--cn-glass) !important;
+  border-color: rgba(184, 137, 157, 0.32) !important;
+}
+html[data-theme] :is(.node-card.type-claim) {
+  background: linear-gradient(145deg, rgba(180, 73, 54, 0.16), transparent 58%), var(--cn-glass) !important;
+  border-color: rgba(200, 165, 103, 0.36) !important;
+}
+html[data-theme] :is(.node-card.is-selected) {
+  border-color: var(--cn-gold) !important;
+  box-shadow: 0 0 0 2px rgba(200, 165, 103, 0.22), 0 20px 52px -26px rgba(0, 0, 0, 0.68) !important;
+}
+html[data-theme] :is(.kicker, .mat-no, .node-type, .mat-card.is-open .mat-plus, .report-score, .path-seal, .sp-title b) {
+  color: var(--cn-gold-soft) !important;
+}
+html[data-theme] :is(.site-btn--ghost, .btn-ghost) {
+  color: var(--ink-soft) !important;
+}
+html[data-theme] :is(.evidence-fab) {
+  background: linear-gradient(180deg, #4d7269 0%, #2d4c47 100%) !important;
+  color: #fbf3e2 !important;
+  border-color: rgba(231, 211, 170, 0.22) !important;
+  box-shadow: 0 18px 46px -18px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* ---------------- 丝滑交互 ---------------- */
+html { scroll-behavior: smooth; }
+#site-route { animation: cnPageIn 0.34s var(--cn-ease) both; }
+html[data-theme] :is(
+  .mat-card, .path-card, .prod-card, .peek-card, .use-card, .pain-card,
+  .sp-topic-card, .tp-method-card, .tp-stance-card, .mat-angle, .sp-item,
+  .node-card, .mode-card, .prompt-card, .board-panel, .chat-panel
+) {
+  transition:
+    transform 0.24s var(--cn-ease),
+    box-shadow 0.28s var(--cn-ease),
+    border-color 0.24s var(--cn-ease),
+    background 0.24s var(--cn-ease) !important;
+}
+html[data-theme] :is(.mat-card, .path-card, .prod-card, .peek-card, .use-card, .pain-card, .sp-topic-card, .tp-method-card, .tp-stance-card):hover {
+  transform: translateY(-2px);
+  border-color: var(--cn-border-strong) !important;
+}
+html[data-theme] :is(.mat-card-head) {
+  transition: background 0.22s var(--cn-ease), color 0.22s var(--cn-ease) !important;
+}
+html[data-theme] :is(.mat-card:hover) {
+  box-shadow: 0 24px 64px -32px rgba(0, 0, 0, 0.64), 0 0 0 1px var(--cn-border-strong) inset !important;
+}
+html[data-theme] :is(.mat-lab textarea) {
+  transition: border-color 0.22s var(--cn-ease), box-shadow 0.22s var(--cn-ease);
+}
+@keyframes cnReveal {
+  from { opacity: 0; transform: translateY(-5px); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes cnPageIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------------- 浅色文字与对比 ---------------- */
+html[data-theme="light"] :is(.site-btn, .btn, .site-nav-btn, .mat-filter, .site-back, .theme-toggle, .chat-chip) {
+  color: var(--ink-soft) !important;
+}
+html[data-theme="light"] :is(.site-btn--primary, .btn-primary, .btn-send, .bar-btn.bar-claim, .mat-filter.is-on, .site-seal, .brand-seal, .hero-seal, .sp-topic-seal) {
+  color: #fff8ec !important;
+}
+html[data-theme="dark"] .site-seal,
+html[data-theme="dark"] .brand-seal {
+  background: linear-gradient(145deg, #c96a50 0%, #8f3325 100%) !important;
+}
+
+/* ---------------- 补齐：教练、模式切换与底部入口 ---------------- */
+html[data-theme] :is(.coach-fab, .coach-panel, .coach-method, .coach-role, .site-home-btn) {
+  background: linear-gradient(145deg, var(--cn-sheen), transparent 45%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  color: var(--ink) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
+  backdrop-filter: blur(20px) saturate(125%);
+  box-shadow: var(--cn-shadow), inset 0 1px 0 var(--cn-border-strong);
+}
+html[data-theme] .coach-fab-icon {
+  background: var(--cn-cinnabar) !important;
+  color: #fff8ec !important;
+}
+html[data-theme] .tp-read-mode.is-on b,
+html[data-theme] .tp-read-mode.is-on span {
+  color: #fff8ec !important;
+}
+html[data-theme] :is(.mat-card-head, .sp-item-head) {
+  background: transparent !important;
+}
+
+/* ---------------- 浅色：宣纸底 + 青瓷玻璃，避免发白 ---------------- */
+html[data-theme="light"] {
+  --cn-glass: rgba(225, 239, 232, 0.56);
+  --cn-glass-strong: rgba(236, 247, 241, 0.78);
+  --cn-glass-soft: rgba(225, 239, 232, 0.38);
+  --card: rgba(233, 244, 238, 0.56);
+  --panel-bg: rgba(233, 244, 238, 0.56);
+  --glass-panel: rgba(225, 239, 232, 0.56);
+  --glass-strong: rgba(236, 247, 241, 0.78);
+  --paper: #f2ead9;
+  --paper-deep: #e9dfcc;
+  --cn-sheen: rgba(255, 255, 255, 0.50);
+}
+html[data-theme="light"] body {
+  background-color: #ebe1ce;
+  background-image:
+    radial-gradient(1000px 620px at 50% -12%, rgba(116, 158, 146, 0.36), transparent 62%),
+    radial-gradient(760px 520px at 92% 14%, rgba(196, 158, 92, 0.22), transparent 62%),
+    radial-gradient(720px 520px at 5% 84%, rgba(164, 74, 55, 0.10), transparent 66%);
+}
+html[data-theme="light"] :is(
+  .tp-ev-item, .sp-note-card, .sp-block, .tp-lab-bad, .tp-check-item, .chip,
+  .tp-ev-copy-btn, .sp-copy
+) {
+  background: linear-gradient(145deg, var(--cn-sheen), transparent 45%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+  box-shadow: var(--cn-shadow), inset 0 1px 0 var(--cn-border-strong);
+}
+html[data-theme] :is(
+  .tp-ev-item, .sp-note-card, .sp-block, .tp-lab-bad, .tp-check-item, .chip,
+  .tp-ev-copy-btn, .sp-copy
+) {
+  background: linear-gradient(145deg, var(--cn-sheen), transparent 45%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+  box-shadow: var(--cn-shadow), inset 0 1px 0 var(--cn-border-strong);
+}
+html[data-theme] :is(
+  .site-btn, .btn, .site-nav-btn, .mat-filter, .site-back, .theme-toggle,
+  .game-card, .tp-read-mode, .tp-tab, .chat-chip, .sp-copy, .tp-ev-copy-btn,
+  .tp-check-item, .chip
+) {
+  transition:
+    transform 0.22s var(--cn-ease),
+    background 0.22s var(--cn-ease),
+    border-color 0.22s var(--cn-ease),
+    color 0.22s var(--cn-ease),
+    box-shadow 0.24s var(--cn-ease) !important;
+}
+html[data-theme] :is(.sp-copy, .tp-ev-copy-btn, .tp-check-item, .chip):active {
+  transform: scale(0.97);
+}
+html[data-theme] :is(.sp-copy, .tp-ev-copy-btn):hover {
+  color: var(--cn-gold-soft) !important;
+  border-color: var(--cn-border-strong) !important;
+}
+html[data-theme="light"] :is(.tp-ev-item p, .tp-ev-item .tp-ev-text, .sp-note-card, .sp-block p) {
+  color: var(--ink) !important;
+}
+
+/* ---------------- 主题切换与弹层的丝滑过渡 ---------------- */
+html[data-theme] body,
+html[data-theme] #app,
+html[data-theme] :is(.site-top, .masthead, .hero, .mat-card, .mat-lab, .site-foot2, .sp-topic-card, .tp-prompt-card) {
+  transition: background-color 0.32s var(--cn-ease), color 0.26s var(--cn-ease), border-color 0.26s var(--cn-ease) !important;
+}
+html[data-theme] :is(.modal-backdrop) {
+  animation: cnFade 0.22s var(--cn-ease) both;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+html[data-theme] :is(.title-modal, .import-modal, .score-modal, .help-modal, .export-modal) {
+  animation: cnModal 0.26s var(--cn-ease) both;
+}
+html[data-theme] :is(.tp-lab.is-open .tp-lab-body) {
+  animation: cnReveal 0.28s var(--cn-ease) both;
+}
+@keyframes cnFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cnModal {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* 教师端评分卡的玻璃层 */
+html[data-theme] :is(.rubric-band, .rubric-field, .admin-table, .admin-stats, .score-metrics) {
+  background: linear-gradient(145deg, var(--cn-sheen-soft), transparent 55%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+  box-shadow: 0 18px 48px -28px rgba(0, 0, 0, 0.58), inset 0 1px 0 var(--cn-border-strong);
+}
+html[data-theme] :is(.rubric-band) { border-radius: 12px; }
