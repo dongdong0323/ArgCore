@@ -451,3 +451,11 @@ html[data-theme] :is(.argument-root, .am-claim, .am-reason, .am-counter, .am-war
 html[data-theme="light"] :is(.argument-root, .am-claim, .am-reason, .am-counter, .am-warrant, .am-conclusion, .am-qualifiers span) {
   color: var(--ink) !important;
 }
+
+/* 手工论证结构 */
+html[data-theme] :is(.arg-block, .arg-branch) {
+  background: linear-gradient(145deg, var(--cn-sheen-soft), transparent 55%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  box-shadow: 0 16px 42px -32px rgba(0, 0, 0, 0.56), inset 0 1px 0 var(--cn-border-strong);
+}
+html[data-theme] .arg-branch { background: rgba(255, 255, 255, 0.025) !important; box-shadow: none; }
