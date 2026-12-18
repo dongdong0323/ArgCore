@@ -790,27 +790,92 @@
     return found;
   }
 
-  function briefWarrant(reasonText, claimText) {
-    const text = String(reasonText || '') + ' ' + String(claimText || '');
-    if (/(注意力|阅读|刷屏|短视频|算法|深度|专注)/.test(text)) {
-      if (/(被投喂|追问论据|观点|盲目|被动)/.test(reasonText)) {
-        return '判断力来自追问论据；长期被动接收观点，会让人失去核对理由的习惯。';
+  function warrantBank(text, reasonText) {
+    const combined = String(text || '') + ' ' + String(reasonText || '');
+    if (/(善行|积分|道德|奖励|银行|操行|善意|慈善|志愿)/.test(combined)) {
+      return {
+        bank: [
+          '外在奖励会改写行为动机；善意一旦可以兑换，就可能从“我想做”变成“为了得分”。',
+          '能被记录和兑换的，只是可见的善行；真正的善意常常发生在无人看见处，不能直接用积分代表。',
+          '善行一旦被排名、比较，就会从道德选择变成竞争；竞争越细，善意越容易变成表演。',
+          '长期用积分评价一个人，会把品格成长简化成交易；外部奖励退出后，行为能否持续取决于是否内化。',
+          '学校德育的目标是形成稳定的道德认同，而不是制造短期的行善数量；把善行变成任务，可能把手段当成了目的。'
+        ],
+        preferred: /(动机|奖励|兑换|功利|为了得分|外在)/.test(reasonText) ? 0 :
+          /(量化|记录|公平|数字|看见|不可见|评价标准)/.test(reasonText) ? 1 :
+          /(排名|比较|竞争|攀比|表演|形式)/.test(reasonText) ? 2 :
+          /(长期|习惯|内化|持续|退出|依赖)/.test(reasonText) ? 3 :
+          /(学校|德育|教育|目的|手段|制度)/.test(reasonText) ? 4 : -1
+      };
+    }
+    if (/(注意力|阅读|刷屏|短视频|算法|深度|专注)/.test(combined)) {
+      return {
+        bank: [
+          '注意力是理解的前提；持续的、完整的阅读，才可能形成独立判断。',
+          '判断力来自追问论据；长期被动接收观点，会让人失去核对理由的习惯。',
+          '完整论证需要耐心；情绪化表达容易让人绕过理由、只追结论。',
+          '阅读不是把信息装进脑子，而是把信息变成自己的判断；碎片化的“看过”不等于“读懂”。'
+        ],
+        preferred: /(被投喂|追问论据|观点|盲目|被动)/.test(reasonText) ? 1 :
+          /(情绪|耐心|完整论证|表达)/.test(reasonText) ? 2 :
+          /(碎片|刷屏|算法|短视频|注意力|切碎)/.test(reasonText) ? 3 : 0
+      };
+    }
+    if (/(AI|人工智能|工具|技术|写作|搜索|独立思考)/.test(combined)) {
+      return {
+        bank: [
+          '思考和写作的过程本身会塑造能力；把过程交给工具，也可能改变能力本身。',
+          '工具改变的不只是效率，还有做事的路径；路径被外包之后，使用者的判断力也会被重塑。',
+          '独立判断需要亲自经历追问、试错和修改；跳过过程直接拿结果，能力很难真正长出来。',
+          '评价一篇文章，不能只看成品是否顺滑，还要看作者是否经历了形成判断的过程。'
+        ],
+        preferred: /(过程|能力|塑造|写作)/.test(reasonText) ? 0 :
+          /(工具|效率|路径|外包|搜索)/.test(reasonText) ? 1 :
+          /(判断|独立思考|追问|试错)/.test(reasonText) ? 2 :
+          /(评价|成品|结果|作者)/.test(reasonText) ? 3 : -1
+      };
+    }
+    if (/(规则|量化|评价|标准|考核|指标)/.test(combined)) {
+      return {
+        bank: [
+          '能被计量的通常是指标，不一定是目标；指标变成目的后，行为会围着数字转。',
+          '量化会让复杂价值被压成单一数字；数字一旦成为标准，没被计量的价值就会消失。',
+          '短期的指标改善不等于长期的目标达成；用同一套指标评价所有人，会误伤长期价值。',
+          '评价标准会反过来塑造被评价者的行为；只奖励可量化的部分，就会得到更多可量化但并不真实的结果。'
+        ],
+        preferred: /(指标|目标|数字|计量)/.test(reasonText) ? 0 :
+          /(复杂|单一|标准|价值|消失)/.test(reasonText) ? 1 :
+          /(短期|长期|所有人|误伤)/.test(reasonText) ? 2 :
+          /(行为|奖励|结果|真实|被评价)/.test(reasonText) ? 3 : -1
+      };
+    }
+    return {
+      bank: [
+        '这条理由要推出中心论点，中间还需要默认一个可检验的前提。',
+        '理由本身只描述了一个事实；从事实走到价值判断，还需要补上“为什么这个事实重要”的前提。',
+        '这条理由成立，需要默认“a 情况下会推出 b”的条件；请把条件写出来。',
+        '这条理由和中心论点之间还缺一座桥：这个变化为什么会导向那个结论？'
+      ],
+      preferred: -1
+    };
+  }
+
+  function briefWarrant(reasonText, claimText, index, used) {
+    const selected = [];
+    const bankData = warrantBank(claimText, reasonText);
+    const bank = bankData.bank || [];
+    const usedList = Array.isArray(used) ? used : [];
+    if (bankData.preferred >= 0 && bank[bankData.preferred]) selected.push(bank[bankData.preferred]);
+    bank.forEach(function (x) { if (selected.indexOf(x) === -1) selected.push(x); });
+    for (let i = 0; i < selected.length; i += 1) {
+      if (usedList.indexOf(selected[i]) === -1) {
+        usedList.push(selected[i]);
+        return selected[i];
       }
-      if (/(情绪|耐心|完整论证|表达)/.test(reasonText)) {
-        return '完整论证需要耐心；情绪化表达容易让人绕过理由、只追结论。';
-      }
-      return '注意力是理解的前提；持续的、完整的阅读，才可能形成独立判断。';
     }
-    if (/(善行|积分|道德|奖励|银行|操行|善意)/.test(text)) {
-      return '外在奖励会改写行为动机；善意一旦可以兑换，就可能从“我想做”变成“为了得分”。';
-    }
-    if (/(AI|人工智能|工具|技术|写作|搜索|独立思考)/.test(text)) {
-      return '思考和写作的过程本身会塑造能力；把过程交给工具，也可能改变能力本身。';
-    }
-    if (/(规则|量化|评价|标准|考核|指标)/.test(text)) {
-      return '能被计量的通常是指标，不一定是目标；指标变成目的后，行为会围着数字转。';
-    }
-    return '把这条理由接到中心论点上，还需补一个隐含前提：……（请补成一句可检验的判断）';
+    const fallback = '这条理由要推出中心论点，还需要补一个隐含前提：……（分论点 ' + ((index || 0) + 1) + '；请补成一句可检验的判断）';
+    usedList.push(fallback);
+    return fallback;
   }
 
   function detectArticleStructure(body, reasons, counters, qualifiers) {
@@ -866,7 +931,7 @@
       return i !== claimIndex && !counterOrders.has(x.order) && !evidenceOrders.has(x.order) && x.text.length >= 12;
     }).map(function (x) {
       let n = 0;
-      if (/(首先|其次|再次|进一步|一方面|另一方面)/.test(x.text)) n += 4;
+      if (/(首先|其次|再次|最后|进一步|一方面|另一方面|其一|其二)/.test(x.text)) n += 6;
       if (/(却|但|因为|由于|如果|一旦|就会|意味着|说明|导致|需要|应该|不能|只有|才|习惯|代价|越来越|不再)/.test(x.text)) n += 3;
       if (/(代价|后果|问题|风险|盲区|局限|本质|原因|机制|前提|盲点)/.test(x.text)) n += 2;
       if (/(我们|人们|学生|读者|社会|学校|青年)/.test(x.text)) n += 1;
@@ -898,6 +963,7 @@
         relation: relationForEvidence(x.text)
       };
     });
+    const usedWarrants = [];
     const reasons = selectedReasons.map(function (x, i) {
       return {
         text: conciseReason(x.text) || window.Workshop.summarize(x.text, 'reason') || x.text,
@@ -905,7 +971,7 @@
         order: i + 1,
         relation: relationForReason(x.text),
         section: reasonSection(x.text),
-        warrant: briefWarrant(x.text, claimItem.text)
+        warrant: briefWarrant(x.text, claimItem.text, i, usedWarrants)
       };
     });
     const counters = counterItems.map(function (x) {
