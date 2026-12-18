@@ -3316,3 +3316,74 @@ html[data-theme="light"] .rubric-field select { background: #fff; border-color: 
 .toulmin-details[open] .toulmin-expand::after { content: "（点击收起）"; }
 .toulmin-detail-body { margin-top: 12px; }
 .toulmin-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* ============ Toulmin 论证图（从文章抽取的主产物） ============ */
+.board-panel--argument .board-head-actions { display: flex; align-items: center; gap: 8px; }
+.argument-map { margin-top: 14px; }
+.argument-root {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+}
+.argument-root .am-kicker { display: block; color: var(--gold); font-family: var(--sans); font-size: 9px; letter-spacing: .16em; margin-bottom: 6px; }
+.argument-root b { display: block; color: var(--ink); font-family: var(--serif); font-size: 21px; line-height: 1.5; letter-spacing: .02em; }
+.argument-root small { display: block; margin-top: 5px; color: var(--ink-faint); font-size: 10.5px; line-height: 1.65; }
+.argument-branches { position: relative; margin-top: 14px; padding-left: 20px; display: flex; flex-direction: column; gap: 13px; }
+.argument-branches::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 8px; width: 1px; background: linear-gradient(var(--red), var(--gold) 55%, transparent); opacity: .45; }
+.argument-branch { position: relative; }
+.argument-branch::before { content: ""; position: absolute; left: -18px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--paper); border: 1px solid var(--gold); box-shadow: 0 0 0 3px var(--paper); }
+.argument-branch-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.argument-branch-head .am-no { color: var(--ink-faint); font-family: var(--sans); font-size: 9px; letter-spacing: .08em; }
+.argument-branch-head b { color: var(--ink); font-family: var(--serif); font-size: 14.5px; letter-spacing: .03em; }
+.argument-branch-body { display: flex; flex-direction: column; gap: 7px; }
+.am-claim {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--red);
+  border-radius: 10px;
+  background: var(--card);
+  font-family: var(--serif);
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+.am-reason {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.am-reason-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.am-tag { color: var(--ink-faint); font-family: var(--sans); font-size: 9px; letter-spacing: .07em; }
+.am-relation { color: var(--gold); font-family: var(--sans); font-size: 9px; }
+.am-reason p { margin: 0; color: var(--ink); font-size: 12.5px; line-height: 1.75; }
+.am-evidence-list { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; padding-left: 10px; border-left: 1px dashed var(--line); }
+.am-evidence { color: var(--ink-soft); font-size: 11px; line-height: 1.65; }
+.am-evidence span { color: var(--gold); font-size: 9px; margin-right: 5px; }
+.am-empty { color: var(--ink-faint); font-size: 10px; line-height: 1.6; }
+.am-counter, .am-warrant {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.am-counter span, .am-warrant span { color: var(--gold); font-size: 9px; margin-right: 6px; }
+.am-conclusion { padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.am-conclusion p { margin: 0; color: var(--ink); font-size: 12.5px; line-height: 1.75; }
+.am-conclusion p + p { margin-top: 6px; }
+.am-conclusion span { color: var(--gold); font-size: 9px; margin-right: 6px; }
+.am-qualifiers { display: flex; flex-wrap: wrap; gap: 6px; }
+.am-qualifiers span { padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-soft); font-size: 11px; background: var(--card); }
+.argument-map .toulmin-diagnostics { margin-top: 16px; }
+.argument-map .toulmin-note { margin-top: 8px; }
+@media (max-width: 760px) {
+  .argument-root b { font-size: 18px; }
+  .argument-branches { padding-left: 16px; }
+  .argument-branch::before { left: -14px; }
+}
