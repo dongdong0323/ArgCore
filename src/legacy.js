@@ -3,7 +3,10 @@ import '../argument-workshop/assets/data.js';
 import '../argument-workshop/assets/workshop.js';
 import '../argument-workshop/assets/exemplar-data.js';
 import '../argument-workshop/assets/app.js';
-/* 旧的提交作业 / 教师反馈页不再加载；保留文件为归档。 */
+/* 十八则素材库作为顶部并列标签恢复；旧站点首页不再作为主入口。 */
+import '../argument-workshop/assets/site-data.js';
+import '../argument-workshop/assets/topic-data.js';
+import '../argument-workshop/assets/share-data.js';
+import '../argument-workshop/assets/site-view.js';
 /* 轻量使用反馈：点按选项为主，落本机并随宿主通道回传。 */
 import '../argument-workshop/assets/usage-feedback.js';
-/* 旧的站点首页、十八则素材、一题多证和分享页不再加载；主入口只有构思台，文章拆解独立成页。 */

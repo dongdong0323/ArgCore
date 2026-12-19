@@ -354,8 +354,12 @@
       '<div class="masthead-inner">' +
       '<a class="brand" href="#/workshop" aria-label="回到构思台">' +
       '<span class="brand-seal">论</span>' +
-      '<span class="brand-text"><span class="brand-kicker">议论文构思台</span></span>' +
+      '<span class="brand-text"><span class="brand-kicker">论核</span><span class="brand-sub">高中议论文论证研习</span></span>' +
       '</a>' +
+      '<nav class="site-nav masthead-nav" aria-label="主要入口">' +
+      '<a class="site-nav-btn' + (ui.view === 'workshop' ? ' is-on' : '') + '" href="#/workshop">构思台</a>' +
+      '<a class="site-nav-btn" href="?view=read">素材库</a>' +
+      '</nav>' +
       '<div class="masthead-tools">' + (ui.view === 'article' ? '' : '') + themeButtonHTML() + '</div>' +
       '</div>' +
       '</header>'
