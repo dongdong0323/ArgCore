@@ -67,7 +67,18 @@ dist/
 
 ## 四、第 16 页的数据反馈
 
-ArgCore 当前是纯静态构思台：学生数据保存在各自浏览器的 `localStorage`，没有跨用户的后端提交接口，也没有平台数据 API 的接入说明。
+ArgCore 是纯静态构思台：学生数据保存在各自浏览器的 `localStorage`，没有跨用户的后端提交接口，也没有平台数据 API 的接入说明。
+
+### 联网论据的外部域名
+
+论据助手会从浏览器直接请求以下公开接口；不需要 API key：
+
+- `baike.baidu.com`（JSONP script）
+- `zh.wikipedia.org`（CORS JSON）
+- `api.openalex.org`（CORS JSON）
+- `api.duckduckgo.com`（CORS JSON）
+
+如果平台 CSP 或校园网络禁止外部请求，助手会退回 26 篇匿名一类文的本地结果，并在面板显示联网失败。需要在平台侧放行上述域名，才能让学生看到联网结果。
 
 因此：
 

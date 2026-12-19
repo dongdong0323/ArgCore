@@ -62,7 +62,11 @@
     evidenceUseTargets: [],
     evidenceDetailId: null,
     evidenceResults: [],
+    evidenceWebResults: [],
     evidenceTargetId: null,
+    evidenceLoading: false,
+    evidenceError: '',
+    evidenceSearchSeq: 0,
     scrollEvidence: false,
     scoreOpen: false,
     scoreResult: null
@@ -388,6 +392,8 @@
 
   function render() {
     document.querySelectorAll('body > .evidence-fab').forEach(function (n) { n.remove(); });
+    const activeEvidence = document.activeElement && document.activeElement.id === 'evidence-request';
+    const evidenceSel = activeEvidence ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     const prevRects = captureCardRects();
     const content = ui.view === 'admin' ? adminHTML() : (ui.view === 'article' ? articleHTML() : workshopHTML());
     const landing = ui.view === 'workshop' && !(S.workshop && S.workshop.mode);
@@ -404,6 +410,15 @@
     if (ui.chatDraft) {
       const input = document.getElementById('chat-input');
       if (input) input.value = ui.chatDraft;
+    }
+    if (activeEvidence && ui.evidenceOpen) {
+      const input = document.getElementById('evidence-request');
+      if (input) {
+        input.focus();
+        if (evidenceSel && evidenceSel[0] != null) {
+          try { input.setSelectionRange(evidenceSel[0], evidenceSel[1]); } catch (err) { /* ignore */ }
+        }
+      }
     }
     if (ui.scrollChat) {
       const chat = document.getElementById('chat-messages');
@@ -599,6 +614,241 @@
     return { query: query, results: picked.slice(0, 3) };
   }
 
+  /* ---------------- 联网论据检索 ---------------- */
+  function cleanWebQuery(text) {
+    return String(text || '')
+      .replace(/^(我想要|我要|请给我|给我|帮我找|帮我|找一?|来一?|要)?(一条|一个|一些|点)?(关于|有关)?[，,\s]*/, '')
+      .replace(/^(关于|有关)[，,\s]*/, '')
+      .replace(/^(因为|由于|所以|因此|如果|一旦)[，,\s]*/, '')
+      .replace(/(吗|呢|吧)?[。.!！?？]*$/g, '')
+      .replace(/(的)?(论据|证据)(吗|呢|吧)?$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function webQueryText(ws, target, request) {
+    const claim = wsClaim(ws);
+    const req = cleanWebQuery(request || '');
+    const focus = target ? cleanWebQuery(target.text) : '';
+    const base = req || focus || (claim ? cleanWebQuery(claim.text) : '') || ws.material || '';
+    if (req && focus && req.length <= 8) return (req + ' ' + focus).slice(0, 140);
+    return base.slice(0, 140);
+  }
+
+  function webWords(text) {
+    const stop = new Set(['的','了','会','是','在','和','与','及','或','被','把','对','从','到','为','以','而','就','都','也','很','更','最','这','那','一个','一种','一些','我们','你','他','她','它','他们','可以','可能','应该','需要','因为','所以','但是','然而','如果','吗','呢','吧','啊','实验','案例','例子','数据','名言','论据','证据','研究','调查','统计','想要','关于','有关','有没有','给我','帮我','找','来','要','请','一条','能否','能不能']);
+    try {
+      if (window.Intl && window.Intl.Segmenter) {
+        const seg = new Intl.Segmenter('zh', { granularity: 'word' });
+        return Array.from(seg.segment(text || ''))
+          .filter(function (x) { return x.isWordLike; })
+          .map(function (x) { return String(x.segment || '').trim(); })
+          .filter(function (x) { return x.length >= 2 && !stop.has(x); });
+      }
+    } catch (e) { /* fall through */ }
+    return (String(text || '').match(/[\u4e00-\u9fa5]{2,}/g) || []).filter(function (x) { return !stop.has(x); });
+  }
+
+  function baikeTerms(query, localResults) {
+    const out = [];
+    const add = function (term) {
+      const t = String(term || '').replace(/[“”"'‘’《》]/g, '').replace(/\s+/g, '').trim();
+      if (t.length >= 2 && t.length <= 18 && out.indexOf(t) === -1) out.push(t);
+    };
+    (localResults || []).forEach(function (r) {
+      const text = String(r && r.text || '');
+      const m = text.match(/[“"《]([^”"》]{2,18})[”"》]/g) || [];
+      m.forEach(function (x) { add(x.replace(/^[“"《]|[”"》]$/g, '')); });
+    });
+    if (query.length >= 2 && query.length <= 14) add(query);
+    const words = webWords(query);
+    for (let i = 0; i < words.length - 1; i += 1) add(words[i] + words[i + 1]);
+    words.forEach(add);
+    return out.slice(0, 4);
+  }
+
+  let jsonpSeq = 0;
+  function jsonpRequest(url, timeout) {
+    return new Promise(function (resolve, reject) {
+      const cb = '__argcoreJsonp' + (++jsonpSeq);
+      const script = document.createElement('script');
+      let done = false;
+      const cleanup = function () {
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+      const finish = function (fn, value) {
+        if (done) return;
+        done = true;
+        cleanup();
+        fn(value);
+      };
+      window[cb] = function (data) { finish(resolve, data); };
+      script.async = true;
+      script.onerror = function () { finish(reject, new Error('jsonp error')); };
+      script.src = url + (url.indexOf('?') === -1 ? '?' : '&') + 'callback=' + cb;
+      document.head.appendChild(script);
+      setTimeout(function () { finish(reject, new Error('jsonp timeout')); }, timeout || 9000);
+    });
+  }
+
+  function fetchJsonTimeout(url, timeout) {
+    return new Promise(function (resolve, reject) {
+      const controller = window.AbortController ? new AbortController() : null;
+      const timer = setTimeout(function () {
+        if (controller) controller.abort();
+        reject(new Error('timeout'));
+      }, timeout || 9000);
+      fetch(url, {
+        signal: controller ? controller.signal : undefined,
+        headers: { Accept: 'application/json' }
+      }).then(function (res) {
+        if (!res.ok) throw new Error('http ' + res.status);
+        return res.json();
+      }).then(function (data) {
+        clearTimeout(timer);
+        resolve(data);
+      }).catch(function (err) {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  function trimEvidence(text, max) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    return t.length > max ? t.slice(0, max - 1) + '…' : t;
+  }
+
+  function openAlexAbstract(inv) {
+    if (!inv || typeof inv !== 'object') return '';
+    const parts = [];
+    Object.keys(inv).forEach(function (word) {
+      (inv[word] || []).forEach(function (pos) { parts.push([Number(pos), word]); });
+    });
+    parts.sort(function (a, b) { return a[0] - b[0]; });
+    return parts.map(function (p) { return p[1]; }).join(' ');
+  }
+
+  function webScore(query, title, text) {
+    return overlapOf(bigramSet(query), bigramSet(String(title || '') + ' ' + String(text || '')));
+  }
+
+  function searchBaiduEvidence(query, localResults) {
+    const terms = baikeTerms(query, localResults);
+    return Promise.all(terms.map(function (term) {
+      const url = 'https://baike.baidu.com/api/openapi/BaikeLemmaCardApi?scope=103&format=json&appid=379020&bk_length=800&bk_key=' + encodeURIComponent(term);
+      return jsonpRequest(url, 9000).then(function (d) {
+        if (!d || !d.title || !d.abstract) return null;
+        return {
+          kind: 'web', provider: '百度百科', title: String(d.title),
+          text: trimEvidence(d.abstract, 420),
+          url: d.url ? String(d.url).replace(/^http:/, 'https:') : (d.wapUrl ? String(d.wapUrl).replace(/^http:/, 'https:') : ''),
+          score: webScore(query, d.title, d.abstract)
+        };
+      }).catch(function () { return null; });
+    })).then(function (list) {
+      return list.filter(Boolean).sort(function (a, b) { return b.score - a.score; }).slice(0, 2);
+    });
+  }
+
+  function searchWikipediaEvidence(query) {
+    const url = 'https://zh.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' + encodeURIComponent(query) +
+      '&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&exlimit=2&format=json&origin=*&redirects=1';
+    return fetchJsonTimeout(url, 9000).then(function (data) {
+      const pages = data && data.query && data.query.pages ? Object.keys(data.query.pages).map(function (k) { return data.query.pages[k]; }) : [];
+      return pages.filter(function (p) { return p && p.extract; }).map(function (p) {
+        return {
+          kind: 'web', provider: '维基百科', title: String(p.title || ''),
+          text: trimEvidence(p.extract, 380),
+          url: 'https://zh.wikipedia.org/wiki/' + encodeURIComponent(String(p.title || '').replace(/ /g, '_')),
+          score: webScore(query, p.title, p.extract)
+        };
+      }).sort(function (a, b) { return b.score - a.score; }).slice(0, 1);
+    }).catch(function () { return []; });
+  }
+
+  function searchOpenAlexEvidence(query) {
+    const url = 'https://api.openalex.org/works?search=' + encodeURIComponent(query) +
+      '&per-page=2&select=id,display_name,publication_year,doi,abstract_inverted_index';
+    return fetchJsonTimeout(url, 9000).then(function (data) {
+      const items = (data && data.results) || [];
+      return items.filter(function (x) { return x.abstract_inverted_index; }).map(function (x) {
+        const abstract = openAlexAbstract(x.abstract_inverted_index);
+        return {
+          kind: 'web', provider: 'OpenAlex', title: String(x.display_name || ''),
+          text: trimEvidence(abstract, 380),
+          url: x.doi ? 'https://doi.org/' + String(x.doi).replace(/^https?:\/\/doi.org\//, '') : String(x.id || ''),
+          score: webScore(query, x.display_name, abstract)
+        };
+      }).slice(0, 1);
+    }).catch(function () { return []; });
+  }
+
+  function searchDuckDuckGoEvidence(query) {
+    const url = 'https://api.duckduckgo.com/?q=' + encodeURIComponent(query) + '&format=json&no_html=1&skip_disambig=1&t=argcore';
+    return fetchJsonTimeout(url, 9000).then(function (data) {
+      const out = [];
+      if (data && data.AbstractText) {
+        out.push({
+          kind: 'web', provider: 'DuckDuckGo', title: String(data.Heading || data.AbstractText.slice(0, 40)),
+          text: trimEvidence(data.AbstractText, 360),
+          url: String(data.AbstractURL || ''),
+          score: webScore(query, data.Heading, data.AbstractText)
+        });
+      }
+      (data && data.RelatedTopics || []).forEach(function (r) {
+        if (r && r.Text && r.FirstURL && out.length < 1) {
+          out.push({
+            kind: 'web', provider: 'DuckDuckGo', title: r.Text.slice(0, 48),
+            text: trimEvidence(r.Text, 320), url: r.FirstURL, score: webScore(query, r.Text, r.Text)
+          });
+        }
+      });
+      return out.sort(function (a, b) { return b.score - a.score; }).slice(0, 1);
+    }).catch(function () { return []; });
+  }
+
+  function searchWebEvidence(ws, target, request, localResults) {
+    const query = webQueryText(ws, target, request);
+    if (!query) return Promise.resolve({ query: '', results: [] });
+    return Promise.all([
+      searchBaiduEvidence(query, localResults),
+      searchWikipediaEvidence(query),
+      searchOpenAlexEvidence(query),
+      searchDuckDuckGoEvidence(query)
+    ]).then(function (groups) {
+      const merged = [];
+      groups.forEach(function (group) { (group || []).forEach(function (x) { merged.push(x); }); });
+      const seen = {};
+      const results = merged.filter(function (x) {
+        if ((x.score || 0) < 0.15) return false;
+        const key = String(x.url || '') + '|' + String(x.title || '');
+        if (seen[key]) return false;
+        seen[key] = true;
+        return true;
+      }).sort(function (a, b) { return b.score - a.score; }).slice(0, 4);
+      return { query: query, results: results };
+    }).catch(function () { return { query: query, results: [] }; });
+  }
+
+  function beginWebEvidence(ws, target, request, localResults) {
+    const seq = ++ui.evidenceSearchSeq;
+    ui.evidenceError = '';
+    searchWebEvidence(ws, target, request, localResults).then(function (out) {
+      if (seq !== ui.evidenceSearchSeq || !ui.evidenceOpen) return;
+      ui.evidenceLoading = false;
+      ui.evidenceWebResults = out.results || [];
+      if (!ui.evidenceWebResults.length) ui.evidenceError = '联网检索暂时没有找到合适论据。';
+      render();
+    }).catch(function () {
+      if (seq !== ui.evidenceSearchSeq || !ui.evidenceOpen) return;
+      ui.evidenceLoading = false;
+      ui.evidenceError = '联网检索失败，先看本地语料。';
+      render();
+    });
+  }
+
   function autoAttachEvidence(ws, target, result) {
     if (!target || !result) return false;
     const existing = ws.nodes.some(function (n) {
@@ -634,14 +884,19 @@
   function openEvidenceFind(ws, request) {
     const target = activeEvidenceTarget(ws);
     const built = buildEvidenceResults(ws, target, request || '');
+    const claim = wsClaim(ws);
     ui.evidenceOpen = true;
     ui.evidenceTab = 'find';
     ui.evidenceTargetId = target ? target.id : null;
     ui.evidenceSelected = target ? [target.id] : [];
-    ui.evidenceQuery = request || built.query;
+    ui.evidenceQuery = request || (target ? target.text : (claim ? claim.text : (ws.material || '')));
     ui.evidenceResults = built.results;
+    ui.evidenceWebResults = [];
+    ui.evidenceError = '';
+    ui.evidenceLoading = true;
     ui.scrollEvidence = true;
     render();
+    beginWebEvidence(ws, target, request || '', built.results);
   }
 
   function buildEvidenceHints(ws) {
@@ -724,27 +979,50 @@
   }
 
   function evidenceFindHTML(ws) {
-    const results = ui.evidenceResults || [];
+    const web = ui.evidenceWebResults || [];
+    const local = ui.evidenceResults || [];
     const reasons = wsReasons(ws);
     const target = ui.evidenceTargetId ? wsNode(ws, ui.evidenceTargetId) : null;
     const targetIndex = target ? reasons.findIndex(function (r) { return r.id === target.id; }) + 1 : 0;
     const context = target
       ? '<div class="ev-context"><span>正在为</span><b>分论点 ' + targetIndex + ' · ' + esc(target.text.slice(0, 60)) + '</b></div>'
       : '<div class="ev-context"><span>按材料和中心论点</span><b>还没有分论点；先把中心论点写清楚。</b></div>';
-    const cards = results.length
-      ? '<div class="ev-found-grid">' + results.map(function (r) {
-          return '<article class="ev-found-card">' +
-            '<div class="ev-found-meta"><span>论据</span></div>' +
+    const status = ui.evidenceLoading
+      ? '<div class="ev-web-status is-loading"><span class="ev-spinner"></span>正在上网找论据，并和当前分论点匹配……</div>'
+      : (ui.evidenceError
+        ? '<div class="ev-web-status is-error">' + esc(ui.evidenceError) + '</div>'
+        : (web.length ? '<div class="ev-web-status">已联网找到 ' + web.length + ' 条参考论据</div>' : ''));
+    const webCards = web.length
+      ? '<div class="ev-section-label">联网结果<small>来自公开网页 / 百科 / 论文</small></div>' +
+        '<div class="ev-found-grid">' + web.map(function (r) {
+          const source = r.url
+            ? '<a class="ev-source-link" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.provider || '网页') + ' ↗</a>'
+            : '<span>' + esc(r.provider || '网页') + '</span>';
+          return '<article class="ev-found-card ev-found-card--web" data-provider="' + esc(r.provider || '') + '" data-score="' + esc(String(Math.round((r.score || 0) * 1000) / 1000)) + '">' +
+            '<div class="ev-found-meta"><span>联网</span>' + source + '</div>' +
+            (r.title ? '<b class="ev-found-title">' + esc(r.title) + '</b>' : '') +
             '<p class="ev-found-text">' + esc(r.text) + '</p>' +
             '</article>';
         }).join('') + '</div>'
-      : '<p class="ev-empty">暂时没有匹配到。换一种说法，或把想要的例子/数据/名言说得更具体一点。</p>';
+      : '';
+    const localCards = local.length
+      ? '<div class="ev-section-label">本地语料<small>26 篇匿名一类文</small></div>' +
+        '<div class="ev-found-grid">' + local.map(function (r) {
+          return '<article class="ev-found-card">' +
+            '<div class="ev-found-meta"><span>本地</span></div>' +
+            '<p class="ev-found-text">' + esc(r.text) + '</p>' +
+            '</article>';
+        }).join('') + '</div>'
+      : '';
+    const empty = (!ui.evidenceLoading && !web.length && !local.length)
+      ? '<p class="ev-empty">暂时没有匹配到。把想要的例子 / 数据 / 名言说得更具体一点。</p>'
+      : '';
     return context +
-      '<label class="ev-request-label" for="evidence-request">我想要什么样的论据？</label>' +
+      '<label class="ev-request-label" for="evidence-request">你想要什么样的论据？</label>' +
       '<textarea id="evidence-request" class="ev-request" rows="2" placeholder="例如：一个关于外部奖励削弱内在动机的实验、一个真实案例，或一句名言">' + esc(ui.evidenceQuery || '') + '</textarea>' +
-      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-request">整理给我</button></div>' +
-      cards +
-      '<p class="ev-warning">论据助手只从 26 篇匿名一类文语料中按你的要求整理参考论据，不打开网页、不替你写进结构；事实与引文请自己再核对。</p>';
+      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-request">联网找给我</button></div>' +
+      status + webCards + localCards + empty +
+      '<p class="ev-warning">论据助手会按当前分论点和你的要求联网查找，结果直接回到这里，不打开外部搜索页，也不会自动写进结构。联网结果只是参考；需要核对时点来源即可。</p>';
   }
 
   function evidenceInlineHTML(ws) {
@@ -1686,7 +1964,7 @@
     return (
       '<aside class="chat-panel">' +
       '<div class="chat-head"><div><b>质疑助手</b><small>不替你搭结构，只追问</small></div></div>' +
-      '<div class="chat-messages" id="chat-messages">' + ws.messages.map(chatMessageHTML).join('') + '</div>' +
+      '<div class="chat-messages" id="chat-messages">' + ws.messages.map(function (m) { return chatMessageHTML(m, ws); }).join('') + '</div>' +
       '<div class="chat-quick">' + chips.map(function (c) {
         return '<button type="button" class="chat-chip" data-action="chat-chip" data-text="' + esc(c) + '">' + c + '</button>';
       }).join('') + '</div>' +
@@ -1695,12 +1973,15 @@
     );
   }
 
-  function chatMessageHTML(m) {
+  function chatMessageHTML(m, ws) {
     const report = m.report ? reportHTML(m.report) : '';
+    const candidate = m.claimCandidate && !wsClaim(ws)
+      ? '<div class="chat-candidate"><button type="button" class="btn btn-primary btn-mini" data-action="adopt-claim" data-text="' + esc(m.claimCandidate) + '">放为中心论点</button><small>也可以在左侧“＋ 中心论点”自己写</small></div>'
+      : '';
     return (
       '<div class="chat-msg ' + (m.role === 'ai' ? 'is-ai' : 'is-user') + '">' +
       '<span class="chat-avatar">' + (m.role === 'ai' ? '问' : '我') + '</span>' +
-      '<div class="chat-bubble"><p>' + esc(m.text) + '</p>' + report + '</div>' +
+      '<div class="chat-bubble"><p>' + esc(m.text) + '</p>' + report + candidate + '</div>' +
       '</div>'
     );
   }
@@ -1803,14 +2084,19 @@
       ui.evidenceTab = 'find';
       ui.evidenceQuery = text;
       const target = activeEvidenceTarget(ws);
+      const local = buildEvidenceResults(ws, target, text).results;
       ui.evidenceTargetId = target ? target.id : null;
-      ui.evidenceResults = buildEvidenceResults(ws, target, text).results;
+      ui.evidenceResults = local;
+      ui.evidenceWebResults = [];
+      ui.evidenceError = '';
+      ui.evidenceLoading = true;
       ui.chatDraft = '';
       if (input) input.value = '';
       save();
       ui.scrollEvidence = true;
       ui.scrollChat = true;
       render();
+      beginWebEvidence(ws, target, text, local);
       return;
     }
     if (isHelpRequest(text)) {
@@ -1825,8 +2111,16 @@
     }
     pushHistory();
     const type = window.Workshop.classify(text);
+    const noClaimYet = !wsClaim(ws);
     addChat(ws, 'user', text);
-    addChat(ws, 'ai', socraticReply(ws, type, text));
+    if (noClaimYet && type === 'claim') {
+      ws.messages.push({
+        id: wsId('m'), role: 'ai', report: null, claimCandidate: text,
+        text: '这句已经是中心论点了，不是没写。只是它还在聊天里，左侧结构还是空的；我不会自动替你搭。点下面可以放进中心论点，也可以在左边自己写。放好后我再追问它的反例和证据。'
+      });
+    } else {
+      addChat(ws, 'ai', socraticReply(ws, type, text));
+    }
     ui.chatDraft = '';
     if (input) input.value = '';
     save();
@@ -2667,6 +2961,10 @@
     }
     if (action === 'close-evidence') {
       ui.evidenceOpen = false;
+      ui.evidenceSearchSeq += 1;
+      ui.evidenceLoading = false;
+      ui.evidenceWebResults = [];
+      ui.evidenceError = '';
       ui.evidenceUseId = null;
       ui.evidenceDetailId = null;
       ui.evidenceResults = [];
@@ -2699,11 +2997,16 @@
       }
       const ws = ensureWorkshop();
       const target = activeEvidenceTarget(ws);
+      const local = buildEvidenceResults(ws, target, request).results;
       ui.evidenceQuery = request;
       ui.evidenceTargetId = target ? target.id : null;
-      ui.evidenceResults = buildEvidenceResults(ws, target, request).results;
+      ui.evidenceResults = local;
+      ui.evidenceWebResults = [];
+      ui.evidenceError = '';
+      ui.evidenceLoading = true;
       ui.evidenceTab = 'find';
       render();
+      beginWebEvidence(ws, target, request, local);
       return;
     }
     if (action === 'evidence-add-form') {
@@ -2829,6 +3132,30 @@
     }
     if (action === 'add-card') {
       addCard(el.dataset.type, el.dataset.parentId || null);
+      return;
+    }
+    if (action === 'adopt-claim') {
+      const ws = ensureWorkshop();
+      if (wsClaim(ws)) {
+        toast('已经有中心论点了。');
+        return;
+      }
+      const text = (el.dataset.text || '').trim();
+      if (!text) return;
+      pushHistory();
+      const node = {
+        id: wsId('n'), text: text, full: text, type: 'claim', suggestedType: 'claim',
+        parentId: null, order: 0, createdAt: Date.now()
+      };
+      ws.nodes.push(node);
+      ws.thesis = text;
+      markDirty(ws);
+      save();
+      ui.selectedNodeId = node.id;
+      addChat(ws, 'ai', '放进中心论点了。' + socraticReply(ws, 'claim', text));
+      ui.scrollChat = true;
+      save();
+      render();
       return;
     }
     if (action === 'workshop-mode') { initWorkshop(el.dataset.mode); return; }
@@ -2978,7 +3305,7 @@
 
   document.addEventListener('input', function (e) {
     if (!e.target) return;
-    if (e.target.id === 'evidence-query') {
+    if (e.target.id === 'evidence-query' || e.target.id === 'evidence-request') {
       ui.evidenceQuery = e.target.value;
       return;
     }
