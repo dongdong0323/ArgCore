@@ -4122,11 +4122,18 @@ html[data-theme="light"] .ev-source-link { color: #8a6844; }
   letter-spacing: 0.1em;
   text-align: center;
   min-width: 128px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.72), 0 0 0 5px rgba(200, 165, 103, 0.10);
 }
 .ufb-float:hover { background: linear-gradient(135deg, #537494, #34506a); color: #fff8eb; }
 .site-foot .foot-right .ufb-foot-btn {
   padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
   border: 1px solid rgba(214, 182, 120, 0.55);
   border-radius: 999px;
   background: rgba(63, 92, 120, 0.12);

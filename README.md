@@ -76,7 +76,7 @@ pnpm run dev
 ## 使用反馈
 
 - 构思台左下角有醒目的「使用反馈」浮动按钮；页脚也有一个高亮入口。
-- 点按感受档位、有用项、卡点即可，建议一句话选填；记录落本机 `argument-workshop-usage-feedback-v1`，并通过 `rdfz:lesson-feedback` 消息（postMessage 与 iframe CustomEvent 双通道）同步给课程平台。
+- 点击后直接打开问卷星：<https://v.wjx.cn/vm/mB7dKKS.aspx>，回收记录在问卷星后台查看；不再写入本机，也不再使用页面内教师汇总。
 - 「提交作业」「教师设置」入口已从学生页脚移除；工作区页脚现在保留「使用反馈 / 论据库 / 清空构思」。
 - 模块源码在 `argument-workshop/assets/usage-feedback.js`。
 
