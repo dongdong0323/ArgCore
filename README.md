@@ -87,6 +87,8 @@ pnpm run dev
 
 模块源码在 `argument-workshop/assets/feedback.js`（记录层）和 `feedback-view.js`（视图挂载），由 `src/legacy.js` 顺序加载。
 
+另有一套轻量「使用反馈」入口（`usage-feedback.js`）：右下角浮动按钮 + 构思台页脚文字入口，学生点按感受档位、有用项、卡点三类选项即可，建议一句话选填；记录落本机 `argument-workshop-usage-feedback-v1`，并通过 `rdfz:lesson-feedback` 消息（postMessage 与 iframe CustomEvent 双通道）同步给课程平台。教师解锁后可在页脚「反馈汇总」查看计数分布与明细，导出 `.md` / `.json`。
+
 ## 材料与标题
 
 首页分两步：**先只收作文材料**，点「继续」后才出现两种起步方式；不会一上来就把材料和方式挤在同一屏。
