@@ -26,7 +26,6 @@
     { id: 'workshop', label: '构思台（搭分论证）' },
     { id: 'evidence', label: '联网找论据' },
     { id: 'library', label: '我的论据库' },
-    { id: 'coach', label: '教练追问' },
     { id: 'article', label: '文章拆解' },
     { id: 'none', label: '暂时还没用到' }
   ];
