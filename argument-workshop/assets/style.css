@@ -3824,3 +3824,61 @@ html[data-theme="light"] .ev-found-meta em { color: #8a6844; border-color: rgba(
 }
 .ev-request:focus { outline: none; border-color: rgba(214, 182, 120, 0.55); box-shadow: 0 0 0 2px rgba(214, 182, 120, 0.08); }
 html[data-theme="light"] .ev-request { background: #fff; border-color: rgba(40, 58, 51, 0.12); color: #1c2623; }
+
+/* 聊天里的判断可以自己决定是否放入中心论点 */
+.chat-candidate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.chat-candidate small { color: var(--ink-faint); font-size: 9px; line-height: 1.5; }
+.chat-candidate .btn { min-height: 26px; padding: 4px 9px; font-size: 10px; }
+
+/* 联网论据 */
+.ev-web-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 8px 10px;
+  border: 1px solid rgba(214, 182, 120, 0.22);
+  border-radius: 9px;
+  color: #d6b878;
+  font-size: 10px;
+  line-height: 1.6;
+  background: rgba(214, 182, 120, 0.05);
+}
+.ev-web-status.is-error { color: #c8b395; border-color: rgba(200, 179, 149, 0.2); background: rgba(200, 179, 149, 0.04); }
+.ev-web-status.is-loading { color: var(--ink-soft); }
+.ev-spinner {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border: 1px solid rgba(214, 182, 120, 0.25);
+  border-top-color: #d6b878;
+  border-radius: 50%;
+  animation: evSpin 0.8s linear infinite;
+}
+@keyframes evSpin { to { transform: rotate(360deg); } }
+.ev-section-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 8px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+.ev-section-label small { color: var(--ink-faint); font-family: var(--sans); font-size: 9px; letter-spacing: 0; }
+.ev-found-card--web { border-color: rgba(214, 182, 120, 0.22); }
+.ev-source-link { color: #d6b878; text-decoration: none; }
+.ev-source-link:hover { text-decoration: underline; }
+html[data-theme="light"] .ev-web-status { color: #8a6844; }
+html[data-theme="light"] .ev-source-link { color: #8a6844; }
+@media (prefers-reduced-motion: reduce) { .ev-spinner { animation: none; } }
