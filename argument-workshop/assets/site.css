@@ -65,6 +65,9 @@ html[data-theme="light"] .site-seal {
 }
 .site-nav-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.07); }
 html[data-theme="light"] .site-nav-btn:hover { background: rgba(40, 58, 51, 0.06); color: var(--ink); }
+.site-nav-btn.is-on { color: var(--ink); background: rgba(200, 165, 103, 0.14); box-shadow: inset 0 0 0 1px rgba(200, 165, 103, 0.28); }
+html[data-theme="light"] .site-nav-btn.is-on { color: var(--ink); background: rgba(161, 125, 66, 0.11); }
+.masthead-nav { margin-left: 8px; }
 
 /* ---------------- 首页首屏 ---------------- */
 .site-main { display: block; }

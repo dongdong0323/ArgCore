@@ -1,7 +1,7 @@
 /* ArgCore 论核 · 旧的站点视图存档
  *
- * 主入口已经改为构思台；站点首页、十八则素材、一题多证和分享页只作为旧内容存档，
- * 不再挂到主入口。没有 hash 的根路径会直接进入 #/workshop；文章拆解是独立页面。
+ * 十八则素材库作为「构思台 / 素材库」顶部并列标签恢复；旧站点首页不再作为主入口。
+ * 没有 hash 的根路径会直接进入 #/workshop；文章拆解是独立页面。
  */
 (function () {
   var D = window.ArgSite;
@@ -71,13 +71,13 @@
     return (
       '<header class="site-top">' +
       '<div class="site-top-inner">' +
-      '<a class="site-brand" href="#" data-site-action="home" aria-label="回到首页">' +
-      '<span class="site-seal">论核</span>' +
-      '<span class="site-brand-text"><b>ArgCore</b><span>高中议论文论证研习</span></span>' +
+      '<a class="site-brand" href="#/workshop" data-site-action="build" aria-label="回到构思台">' +
+      '<span class="site-seal">论</span>' +
+      '<span class="site-brand-text"><b>论核</b><span>高中议论文论证研习</span></span>' +
       '</a>' +
       '<nav class="site-nav">' +
-      '<button type="button" class="site-nav-btn" data-site-action="read">素材库</button>' +
-      '<button type="button" class="site-nav-btn" data-site-action="build">构思台</button>' +
+      '<button type="button" class="site-nav-btn' + (view === 'workshop' ? ' is-on' : '') + '" data-site-action="build">构思台</button>' +
+      '<button type="button" class="site-nav-btn' + (view === 'materials' || view === 'topic' || view === 'share' ? ' is-on' : '') + '" data-site-action="read">素材库</button>' +
       '</nav>' +
       themeButtonHTML() +
       '</div></header>'
@@ -397,7 +397,7 @@
       '<main class="site-main site-main--read">' +
       '<section class="mat-head">' +
       '<div class="mat-head-top">' +
-      '<button type="button" class="site-back" data-site-action="home"><span>←</span> 首页</button>' +
+      '<button type="button" class="site-back" data-site-action="build"><span>←</span> 构思台</button>' +
       '<span class="mat-count">' + cards.length + ' / ' + D.cards.length + ' 则</span>' +
       '</div>' +
       '<div class="kicker">READ · 先读别人怎么接</div>' +
