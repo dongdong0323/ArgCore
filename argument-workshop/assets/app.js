@@ -61,6 +61,9 @@
     evidenceUseSummary: '',
     evidenceUseTargets: [],
     evidenceDetailId: null,
+    evidenceResults: [],
+    evidenceTargetId: null,
+    scrollEvidence: false,
     scoreOpen: false,
     scoreResult: null
   };
@@ -403,7 +406,6 @@
     app.innerHTML = headerHTML() +
       '<main class="main main--full' + (landing ? ' main--landing' : '') + (workspace ? ' main--workspace' : '') + '">' + content + '</main>' +
       footerHTML() +
-      (ui.view !== 'admin' ? evidenceDrawerHTML(ensureWorkshop()) : '') +
       (ui.importOpen ? importModalHTML() : '') +
       scoreModalHTML() +
       (ui.showExport && ui.view === 'workshop' ? exportModalHTML() : '') +
@@ -427,7 +429,12 @@
       }
       ui.scrollReport = false;
     }
-    document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId && !ui.editingNodeId && !ui.reportOpen);
+    if (ui.scrollEvidence) {
+      const panel = document.getElementById('evidence-inline');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      ui.scrollEvidence = false;
+    }
+    document.body.classList.toggle('has-selection', ui.view === 'workshop' && !!ui.selectedNodeId && !ui.editingNodeId && !ui.reportOpen && !ui.evidenceOpen);
     requestAnimationFrame(function () {
       positionSelectionBar();
       positionReportDock();
@@ -501,6 +508,174 @@
 
   function selectedEvidenceReasons(ws) {
     return wsReasons(ws).filter(function (r) { return ui.evidenceSelected.indexOf(r.id) !== -1; });
+  }
+
+  let exemplarEvidenceCache = null;
+
+  function splitEvidenceSentences(paragraph) {
+    return String(paragraph || '').match(/[^。！？!?]+[。！？!?]?/g) || [];
+  }
+
+  function exemplarEvidenceBank() {
+    if (exemplarEvidenceCache) return exemplarEvidenceCache;
+    const essays = (window.ArgExemplars && Array.isArray(window.ArgExemplars.essays)) ? window.ArgExemplars.essays : [];
+    const marker = /(据报道|据闻|例如|比如|譬如|曾|说过|曾说|古人云|古语|有言|记载|研究|实验|调查|数据|统计|心理学|效应|张桂梅|陶行知|苏霍姆林斯基|孔子|孟子|荀子|培根|商鞅|子路|子贡|达摩|梁武帝|蚂蚁森林|西部计划|青年志愿者|志愿者|浙江某高校|某高校|某中学|李国色|杨茶生|毛主席|雷锋|《吕氏春秋》)/;
+    const seen = {};
+    const out = [];
+    essays.forEach(function (essay) {
+      (essay.paragraphs || []).forEach(function (paragraph, pi) {
+        if (pi === 0) return;
+        splitEvidenceSentences(paragraph).forEach(function (raw) {
+          const text = String(raw || '').trim().replace(/^[”’」』"']+/, '');
+          if (text.length < 22 || text.length > 220) return;
+          if (!marker.test(text)) return;
+          if (/(作文题|不少于700字|对此，你有怎样的看法|年级例文|练习三)/.test(text)) return;
+          if (/^(具体而言|具体来说|为此|对此|建议|不妨|学校可以|我们可以)/.test(text)) return;
+          if (/(一是|二是|三是).{0,50}(建议|可以|应该|不妨|搭建|建立|开展|设立)/.test(text)) return;
+          if (/^(我认为|在我看来|我觉得|因此|所以|总之|综上所述|由此可见|最后|首先|其次)/.test(text) && !/(据报道|据闻|曾|研究|实验|调查|数据|例如|比如|记载)/.test(text)) return;
+          const key = text.replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '').slice(0, 30);
+          if (seen[key]) return;
+          seen[key] = true;
+          out.push({ id: essay.id + '-p' + pi, essayId: essay.id, essayTitle: essay.title, text: text });
+        });
+      });
+    });
+    exemplarEvidenceCache = out;
+    return out;
+  }
+
+  function activeEvidenceTarget(ws) {
+    const selected = ui.selectedNodeId ? wsNode(ws, ui.selectedNodeId) : null;
+    if (selected && selected.type === 'reason') return selected;
+    if (selected && selected.type === 'evidence' && selected.parentId) {
+      const parent = wsNode(ws, selected.parentId);
+      if (parent && parent.type === 'reason') return parent;
+    }
+    const reasons = wsReasons(ws);
+    const evidence = wsEvidence(ws);
+    return reasons.find(function (r) {
+      return !evidence.some(function (e) { return e.parentId === r.id; });
+    }) || reasons[reasons.length - 1] || null;
+  }
+
+  function evidenceQueryText(ws, target) {
+    const claim = wsClaim(ws);
+    const focus = [target ? target.text : '', claim ? claim.text : ''].filter(Boolean).join(' ');
+    return focus || ws.material || '';
+  }
+
+  function buildEvidenceResults(ws, target) {
+    const claim = wsClaim(ws);
+    const query = evidenceQueryText(ws, target);
+    const querySet = bigramSet(query);
+    const targetSet = target ? bigramSet(target.text) : new Set();
+    const claimSet = claim ? bigramSet(claim.text) : new Set();
+    const materialSet = bigramSet(ws.material || '');
+    const scoreText = function (text) {
+      const set = bigramSet(text);
+      const t = targetSet.size ? overlapOf(targetSet, set) : 0;
+      const c = claimSet.size ? overlapOf(claimSet, set) : 0;
+      const m = materialSet.size ? overlapOf(materialSet, set) : 0;
+      const base = target ? (t * 0.8 + c * 0.2) : (c || overlapOf(querySet, set));
+      if (target && m > 0.34 && t < 0.18) return 0;
+      return Math.max(0, base - m * 0.08);
+    };
+    const raw = [];
+    evidenceLibrary.forEach(function (item) {
+      const score = scoreText([item.title, item.detail, item.note].join(' '));
+      if (score > 0.035) {
+        raw.push({
+          kind: 'library',
+          id: item.id,
+          libraryId: item.id,
+          title: item.title,
+          text: item.detail,
+          sourceLabel: item.source + (item.year ? ' · ' + item.year : ''),
+          url: item.url || '',
+          year: item.year || '',
+          score: score + 0.12,
+          added: false
+        });
+      }
+    });
+    exemplarEvidenceBank().forEach(function (item) {
+      const score = scoreText(item.text);
+      if (score > 0.055) {
+        raw.push({
+          kind: 'exemplar',
+          id: item.id,
+          essayId: item.essayId,
+          title: item.essayTitle,
+          text: item.text,
+          sourceLabel: item.essayId + '《' + item.essayTitle + '》',
+          url: '',
+          score: score,
+          added: false
+        });
+      }
+    });
+    raw.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.text.length - b.text.length;
+    });
+    const picked = [];
+    const perSource = {};
+    raw.forEach(function (item) {
+      const key = item.kind === 'library' ? 'lib:' + item.id : item.kind + ':' + item.id;
+      if ((perSource[key] || 0) >= 2) return;
+      perSource[key] = (perSource[key] || 0) + 1;
+      picked.push(item);
+    });
+    return { query: query, results: picked.slice(0, 3) };
+  }
+
+  function autoAttachEvidence(ws, target, result) {
+    if (!target || !result) return false;
+    const existing = ws.nodes.some(function (n) {
+      return n.type === 'evidence' && n.parentId === target.id && ((n.full || n.text) === result.text);
+    });
+    if (existing) {
+      result.added = true;
+      return false;
+    }
+    pushHistory();
+    const library = result.kind === 'library';
+    ws.nodes.push({
+      id: wsId('n'),
+      text: library ? result.title : result.text,
+      full: result.text,
+      source: library ? result.sourceLabel : '匿名一类文 ' + result.sourceLabel,
+      url: result.url || '',
+      year: result.year || '',
+      libraryId: result.libraryId || '',
+      type: 'evidence',
+      suggestedType: 'evidence',
+      parentId: target.id,
+      order: wsOrder(ws, 'evidence', target.id),
+      createdAt: Date.now(),
+      autoEvidence: true
+    });
+    markDirty(ws);
+    save();
+    result.added = true;
+    return true;
+  }
+
+  function openEvidenceFind(ws) {
+    const target = activeEvidenceTarget(ws);
+    const built = buildEvidenceResults(ws, target);
+    ui.evidenceOpen = true;
+    ui.evidenceTab = 'find';
+    ui.evidenceTargetId = target ? target.id : null;
+    ui.evidenceSelected = target ? [target.id] : [];
+    ui.evidenceResults = built.results;
+    ui.evidenceQuery = built.query;
+    if (target && ui.evidenceResults.length) {
+      autoAttachEvidence(ws, target, ui.evidenceResults[0]);
+      save();
+    }
+    ui.scrollEvidence = true;
+    render();
   }
 
   function buildEvidenceHints(ws) {
@@ -582,34 +757,41 @@
     );
   }
 
-  function evidenceDrawerHTML(ws) {
+  function evidenceFindHTML(ws) {
+    const results = ui.evidenceResults || [];
+    const reasons = wsReasons(ws);
+    const target = ui.evidenceTargetId ? wsNode(ws, ui.evidenceTargetId) : null;
+    const targetIndex = target ? reasons.findIndex(function (r) { return r.id === target.id; }) + 1 : 0;
+    const context = target
+      ? '<div class="ev-context"><span>已自动匹配</span><b>分论点 ' + targetIndex + ' · ' + esc(target.text.slice(0, 56)) + '</b></div>'
+      : '<div class="ev-context"><span>按材料与中心论点匹配</span><b>还没有分论点；先看下面的论据，建好分论点后再点一次灵珠。</b></div>';
+    const cards = results.length
+      ? '<div class="ev-found-grid">' + results.map(function (r) {
+          const library = r.kind === 'library';
+          const source = library ? '我的论据库 · ' + r.sourceLabel : '匿名一类文 · ' + r.sourceLabel;
+          return '<article class="ev-found-card' + (r.added ? ' is-added' : '') + '">' +
+            '<div class="ev-found-meta"><span>' + esc(source) + '</span>' + (r.added ? '<em>已直接放进结构</em>' : '') + '</div>' +
+            (library ? '<b class="ev-found-title">' + esc(r.title) + '</b>' : '') +
+            '<p class="ev-found-text">' + esc(r.text) + '</p>' +
+            (r.url ? '<span class="ev-found-url">' + esc(r.url) + '</span>' : '') +
+            '</article>';
+        }).join('') + '</div>'
+      : '<p class="ev-empty">这次没有匹配到足够相关的论据。可以先在“我的论据库”补充来源，或换一个分论点再点灵珠。</p>';
+    return context + cards +
+      '<p class="ev-warning">论据助手会先从你的论据库和 26 篇匿名一类文中按关键词自动匹配，并已把最相关的一条直接放进当前分论点；一类文中的引语、事例用于写法参考，事实与原始出处请再核对。</p>';
+  }
+
+  function evidenceInlineHTML(ws) {
     if (!ui.evidenceOpen) return '';
     const find = ui.evidenceTab === 'find';
-    const reasons = wsReasons(ws);
-    const hints = ui.evidenceHints || [];
     return (
-      '<aside class="evidence-drawer" aria-label="论据助手">' +
-      '<div class="ev-head"><div><b>论据助手</b></div><button type="button" class="ev-close" data-action="close-evidence" aria-label="关闭">×</button></div>' +
-      '<div class="ev-tabs"><button type="button" class="ev-tab' + (find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="find">找论据</button><button type="button" class="ev-tab' + (!find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="library">我的论据库 <span>' + evidenceLibrary.length + '</span></button></div>' +
+      '<section id="evidence-inline" class="evidence-inline" aria-label="论据助手">' +
+      '<div class="ev-head"><div><b>论据助手</b><small>直接在网页输出，不用再检索或确认</small></div><button type="button" class="ev-close" data-action="close-evidence" aria-label="关闭">×</button></div>' +
+      '<div class="ev-tabs"><button type="button" class="ev-tab' + (find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="find">自动匹配</button><button type="button" class="ev-tab' + (!find ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="library">我的论据库 <span>' + evidenceLibrary.length + '</span></button></div>' +
       '<div class="ev-body">' +
-      (find
-        ? '<div class="ev-label">要支撑的分论点</div>' +
-          (reasons.length
-            ? '<div class="ev-claims">' + reasons.map(function (r, i) {
-                return '<label class="ev-check"><input type="checkbox" data-evidence-claim="' + r.id + '"' + (ui.evidenceSelected.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论点 ' + (i + 1) + ' · ' + esc(r.text) + '</span></label>';
-              }).join('') + '</div>'
-            : '<p class="ev-empty">先在论证结构里建分论点，再来找论据。</p>') +
-          '<label class="ev-query-label">你想证明什么？<textarea id="evidence-query" rows="2" placeholder="例如：需要一项关于……的数据，或一个真实案例">' + esc(ui.evidenceQuery) + '</textarea></label>' +
-          '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-find">生成检索方向</button><button type="button" class="ev-btn" data-action="evidence-add-form">手动录入论据</button></div>' +
-          '<p class="ev-warning">助手不编造论据；来源需自己核对。</p>' +
-          (hints.length
-            ? hints.map(function (h) {
-                return '<div class="ev-hint"><b>' + esc(h.claim) + '</b><ul>' + h.types.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="ev-links">' + h.links.map(function (l) { return '<a href="' + l.url + '" target="_blank" rel="noopener">' + l.label + ' ↗</a>'; }).join('') + '</div></div>';
-              }).join('')
-            : '')
-        : evidenceLibraryHTML(ws)) +
+      (find ? evidenceFindHTML(ws) : evidenceLibraryHTML(ws)) +
       '</div>' +
-      '</aside>'
+      '</section>'
     );
   }
 
@@ -1251,6 +1433,7 @@
     if (!ws.mode) {
       return (
         '<header class="level-head level-head--simple"><h2 class="level-tag">构思台</h2></header>' +
+        evidenceInlineHTML(ws) +
         modeSelectHTML(ws)
       );
     }
@@ -1275,6 +1458,7 @@
       '<button type="button" class="btn btn-ghost" data-action="export">导出写作提纲</button>' +
       '<button type="button" class="btn btn-ghost" data-action="open-import">从文章梳理</button>' +
       '</div>' +
+      evidenceInlineHTML(ws) +
       '<div class="workshop-grid">' + boardHTML(ws) + chatHTML(ws) + '</div>' +
       evidenceFabHTML(ws) +
       reportDockHTML() +
@@ -1872,13 +2056,18 @@
     const raw = hasSample
       ? report.score * 0.70 + sampleSim * 100 * 0.15 + coverage * 100 * 0.15
       : report.score * 0.82 + coverage * 100 * 0.18;
-    let score = Math.round(20 + raw * 0.2);
+    // 26 篇匿名一类文校准：整篇范文（文章梳理）把 30–40 映射到 35–40，
+    // 保留相对差距；手工构思台仍按原结构初判，避免低结构图被整体抬高。
+    const rawScore = Math.round(20 + raw * 0.2);
+    const fullArticle = !!ws.articleAnalysis;
+    const calibrated = fullArticle && rawScore >= 30 ? 35 + (rawScore - 30) * 0.5 : rawScore;
+    let score = Math.round(calibrated);
     score = Math.max(0, Math.min(40, score));
     if (!onTopic) score = Math.min(28, score);
     else score = Math.max(29, score);
     const bands = rubric.bands.slice().sort(function (a, b) { return b.min - a.min; });
     const band = bands.find(function (b) { return score >= b.min; }) || bands[bands.length - 1];
-    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage, onTopic: onTopic, topicSim: topicSim, hasSample: hasSample };
+    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage, onTopic: onTopic, topicSim: topicSim, hasSample: hasSample, fullArticle: fullArticle };
   }
 
   function scoreModalHTML() {
@@ -1894,7 +2083,7 @@
         '<div><span>切题</span><b>' + (r.onTopic ? '是' : '否') + '</b></div>' +
         '</div>' +
         '<p class="score-criteria">' + esc(r.band.criteria) + '</p>' +
-        '<p class="score-note">本地规则初判 · 老师最终评分（不看语言与思辨深度）</p>';
+        '<p class="score-note">' + (r.fullArticle ? '整篇范文按 26 篇匿名一类文校准 · 本地规则初判' : '本地规则初判 · 老师最终评分') + '（不看语言与思辨深度）</p>';
     return (
       '<div class="modal-backdrop">' +
       '<div class="score-modal" role="dialog" aria-modal="true" aria-label="快速定档">' +
@@ -2193,6 +2382,8 @@
       ui.evidenceTab = 'library';
       ui.evidenceFormOpen = false;
       ui.evidenceUseId = null;
+      ui.evidenceResults = [];
+      ui.scrollEvidence = true;
       render();
       return;
     }
@@ -2358,48 +2549,36 @@
       return;
     }
     if (action === 'open-evidence') {
-      const selected = ui.selectedNodeId ? wsNode(ensureWorkshop(), ui.selectedNodeId) : null;
-      if (selected && selected.type === 'reason' && ui.evidenceSelected.indexOf(selected.id) === -1) {
-        ui.evidenceSelected = [selected.id];
-      }
-      ui.evidenceOpen = true;
-      ui.evidenceTab = selected && selected.type === 'reason' ? 'find' : 'library';
-      render();
+      openEvidenceFind(ensureWorkshop());
       return;
     }
     if (action === 'find-evidence') {
-      const id = el.dataset.id;
-      ui.selectedNodeId = id;
-      ui.evidenceSelected = [id];
-      ui.evidenceOpen = true;
-      ui.evidenceTab = 'find';
-      ui.evidenceHints = null;
-      render();
+      ui.selectedNodeId = el.dataset.id;
+      openEvidenceFind(ensureWorkshop());
       return;
     }
     if (action === 'close-evidence') {
       ui.evidenceOpen = false;
       ui.evidenceUseId = null;
       ui.evidenceDetailId = null;
+      ui.evidenceResults = [];
+      ui.evidenceTargetId = null;
       render();
       return;
     }
     if (action === 'evidence-tab') {
-      ui.evidenceTab = el.dataset.tab;
+      const tab = el.dataset.tab;
+      if (tab === 'find' && !ui.evidenceResults.length) {
+        openEvidenceFind(ensureWorkshop());
+        return;
+      }
+      ui.evidenceTab = tab;
       ui.evidenceUseId = null;
       render();
       return;
     }
     if (action === 'evidence-find') {
-      const reasons = selectedEvidenceReasons(ensureWorkshop());
-      if (!reasons.length) {
-        toast('先勾选至少一个分论点，再找论据。');
-        return;
-      }
-      const input = document.getElementById('evidence-query');
-      if (input) ui.evidenceQuery = input.value;
-      ui.evidenceHints = buildEvidenceHints(ensureWorkshop());
-      render();
+      openEvidenceFind(ensureWorkshop());
       return;
     }
     if (action === 'evidence-add-form') {
