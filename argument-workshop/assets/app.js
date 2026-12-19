@@ -83,6 +83,7 @@
   applyRubricFromUrl();
   let saveTimer = null;
   let toastTimer = null;
+  let evidenceInputTimer = null;
 
   function loadEvidenceLibrary() {
     try {
@@ -626,6 +627,11 @@
       .trim();
   }
 
+  function coreWebQuery(text) {
+    const q = String(text || '').replace(/(的)?(实验|数据|案例|例子|名言|研究|调查|统计)(吗|呢|吧)?$/g, '').trim();
+    return q || String(text || '').trim();
+  }
+
   function webQueryText(ws, target, request) {
     const claim = wsClaim(ws);
     const req = cleanWebQuery(request || '');
@@ -810,7 +816,8 @@
   }
 
   function searchWebEvidence(ws, target, request, localResults) {
-    const query = webQueryText(ws, target, request);
+    const rawQuery = webQueryText(ws, target, request);
+    const query = coreWebQuery(rawQuery);
     if (!query) return Promise.resolve({ query: '', results: [] });
     return Promise.all([
       searchBaiduEvidence(query, localResults),
@@ -822,7 +829,8 @@
       groups.forEach(function (group) { (group || []).forEach(function (x) { merged.push(x); }); });
       const seen = {};
       const results = merged.filter(function (x) {
-        if ((x.score || 0) < 0.15) return false;
+        const min = x.provider === '百度百科' ? 0.15 : (x.provider === '维基百科' ? 0.55 : (x.provider === 'OpenAlex' ? 0.3 : 0.4));
+        if ((x.score || 0) < min) return false;
         const key = String(x.url || '') + '|' + String(x.title || '');
         if (seen[key]) return false;
         seen[key] = true;
@@ -1020,7 +1028,7 @@
     return context +
       '<label class="ev-request-label" for="evidence-request">你想要什么样的论据？</label>' +
       '<textarea id="evidence-request" class="ev-request" rows="2" placeholder="例如：一个关于外部奖励削弱内在动机的实验、一个真实案例，或一句名言">' + esc(ui.evidenceQuery || '') + '</textarea>' +
-      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-request">联网找给我</button></div>' +
+      '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-request">立即联网</button><span class="ev-auto-hint">输入后会自动联网，按 Enter 立即查找</span></div>' +
       status + webCards + localCards + empty +
       '<p class="ev-warning">论据助手会按当前分论点和你的要求联网查找，结果直接回到这里，不打开外部搜索页，也不会自动写进结构。联网结果只是参考；需要核对时点来源即可。</p>';
   }
@@ -2990,6 +2998,7 @@
     if (action === 'evidence-request') {
       const input = document.getElementById('evidence-request');
       const request = (input ? input.value : ui.evidenceQuery || '').trim();
+      if (evidenceInputTimer) { clearTimeout(evidenceInputTimer); evidenceInputTimer = null; }
       if (!request) {
         toast('先写下你想要什么论据。');
         if (input) input.focus();
@@ -3307,6 +3316,28 @@
     if (!e.target) return;
     if (e.target.id === 'evidence-query' || e.target.id === 'evidence-request') {
       ui.evidenceQuery = e.target.value;
+      if (e.target.id === 'evidence-request') {
+        if (evidenceInputTimer) clearTimeout(evidenceInputTimer);
+        ui.evidenceSearchSeq += 1;
+        const typed = e.target.value.trim();
+        if (typed.length < 2) return;
+        evidenceInputTimer = setTimeout(function () {
+          evidenceInputTimer = null;
+          if (!ui.evidenceOpen) return;
+          const ws = ensureWorkshop();
+          const target = activeEvidenceTarget(ws);
+          const request = (ui.evidenceQuery || '').trim();
+          if (!request) return;
+          const local = buildEvidenceResults(ws, target, request).results;
+          ui.evidenceTargetId = target ? target.id : null;
+          ui.evidenceResults = local;
+          ui.evidenceWebResults = [];
+          ui.evidenceError = '';
+          ui.evidenceLoading = true;
+          render();
+          beginWebEvidence(ws, target, request, local);
+        }, 700);
+      }
       return;
     }
     if (e.target.id === 'ev-use-summary') {

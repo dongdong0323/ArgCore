@@ -3882,3 +3882,5 @@ html[data-theme="light"] .ev-request { background: #fff; border-color: rgba(40, 
 html[data-theme="light"] .ev-web-status { color: #8a6844; }
 html[data-theme="light"] .ev-source-link { color: #8a6844; }
 @media (prefers-reduced-motion: reduce) { .ev-spinner { animation: none; } }
+
+.ev-auto-hint { color: var(--ink-faint); font-size: 9px; line-height: 1.5; }
