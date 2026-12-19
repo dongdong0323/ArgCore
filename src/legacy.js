@@ -10,3 +10,5 @@ import '../argument-workshop/assets/share-data.js';
 import '../argument-workshop/assets/site-view.js';
 /* 轻量使用反馈：点按选项为主，落本机并随宿主通道回传。 */
 import '../argument-workshop/assets/usage-feedback.js';
+/* rdfz.ai 服务端桥接：学生反馈/构思提交与教师管理后台。 */
+import '../argument-workshop/assets/platform-backend.js';

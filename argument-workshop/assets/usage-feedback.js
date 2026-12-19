@@ -19,6 +19,9 @@
   }
 
   function injectEntries() {
+    /* 若已接入 rdfz.ai 服务端桥接，入口由 platform-backend.js 接管（提交到教师后台）。 */
+    if (window.ArgPlatform && window.ArgPlatform.isHosted()) return;
+
     /* 清掉旧版本地反馈表单 / 教师汇总入口。 */
     document.querySelectorAll('[data-ufb-entry="form"], [data-ufb-entry="review"]').forEach(function (el) {
       el.remove();
