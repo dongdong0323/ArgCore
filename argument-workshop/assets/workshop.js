@@ -167,18 +167,14 @@
     const reasonsWithEvidence = reasons.filter(function (r) {
       return evidence.some(function (e) { return e.parentId === r.id; });
     });
-    const reasonsWithout = reasons.filter(function (r) {
-      return !evidence.some(function (e) { return e.parentId === r.id; });
-    });
     const reasonsWithoutWarrant = reasons.filter(function (r) {
       return !warrants.some(function (w) { return w.parentId === r.id; });
     });
     const reasonsWithoutAnalysis = reasons.filter(function (r) {
-      return evidence.some(function (e) { return e.parentId === r.id; }) && !analyses.some(function (a) { return a.parentId === r.id; });
+      return !analyses.some(function (a) { return a.parentId === r.id; });
     });
     const completeReasons = reasons.filter(function (r) {
       return warrants.some(function (w) { return w.parentId === r.id; }) &&
-        evidence.some(function (e) { return e.parentId === r.id; }) &&
         analyses.some(function (a) { return a.parentId === r.id; });
     });
     const causal = reasons.some(function (r) {
@@ -218,17 +214,10 @@
       score -= 8;
       issues.push({ level: 'warn', text: '还没有“分析 / 回扣”。论据不会自动等于结论，要写出它怎么证明分论点。' });
     }
-    if (!evidence.length) {
-      score -= 20;
-      issues.push({ level: 'warn', text: '还没有论据。给至少一条分论证配一个例子、数据或新闻。' });
-    }
+    // 论据不是必需项：没有论据，只要阐释和分析充分，分论证仍可完整。
     unlinked.forEach(function (e) {
       score -= 6;
       issues.push({ level: 'warn', text: '论据“' + summarize(e.text, 'evidence') + '”还悬在论据池里，没有挂到任何一条分论证上。' });
-    });
-    reasonsWithout.slice(0, 2).forEach(function (r) {
-      score -= 4;
-      issues.push({ level: 'tip', text: '分论证“' + summarize(r.text, 'reason') + '”还没有配论据。' });
     });
     reasonsWithoutWarrant.slice(0, 2).forEach(function (r) {
       score -= 2;
@@ -243,8 +232,7 @@
       if (parent && cnLen(e.text) >= 6) {
         const support = similarity(e.text + ' ' + (e.full || ''), parent.text);
         if (support < 0.035) {
-          score -= 3;
-          issues.push({ level: 'warn', text: '论据“' + summarize(e.text, 'evidence') + '”和分论点“' + summarize(parent.text, 'reason') + '”关键词重合少，可能只是挂上去，未必能支撑。' });
+          issues.push({ level: 'tip', text: '论据“' + summarize(e.text, 'evidence') + '”和分论点“' + summarize(parent.text, 'reason') + '”关键词重合少，可能只是挂上去，未必能支撑；没有论据时，阐释和分析也可以独立成链。' });
         }
       }
     });
@@ -260,7 +248,7 @@
       issues.push({ level: 'tip', text: '还没有反方或质疑。不是必须写，但补一句“有人可能会说……”再回应，分论点会更稳。' });
     }
     if (!issues.length) {
-      issues.push({ level: 'good', text: '中心论点、分论点、阐释、论据、分析都在，分论证的链条完整。可以带着这张图去写全文了。' });
+      issues.push({ level: 'good', text: '中心论点、分论点、阐释、分析都在，分论证的链条完整。可以带着这张图去写全文了。' });
     }
 
     score = Math.max(20, Math.min(98, Math.round(score)));
@@ -338,7 +326,7 @@
             if (e.full && e.full !== e.text) lines.push('     详述：' + e.full);
           });
         } else {
-          lines.push('   论据：（待补）');
+          lines.push('   论据：（可选；不用论据，阐释和分析也能成立）');
         }
         lines.push('   分析 / 回扣：' + (a ? a.text : '（待补）'));
       });
