@@ -11,10 +11,4 @@ import '../argument-workshop/assets/feedback.js';
 import '../argument-workshop/assets/feedback-view.js';
 /* 轻量使用反馈：点按选项为主，落本机并随宿主通道回传。 */
 import '../argument-workshop/assets/usage-feedback.js';
-/* 站点首页与素材库：把构思台往下压一层，顶层加「搭 / 读」两条入口。 */
-import '../argument-workshop/assets/site-data.js';
-/* 一题多证：按题目归档论据（先接 site-view，再由它渲染）。 */
-import '../argument-workshop/assets/topic-data.js';
-/* 通用素材池：高一 12 班课前分享的人物素材，按立意话题归组。 */
-import '../argument-workshop/assets/share-data.js';
-import '../argument-workshop/assets/site-view.js';
+/* 旧的站点首页、十八则素材、一题多证和分享页不再加载；主入口只有构思台，文章拆解独立成页。 */

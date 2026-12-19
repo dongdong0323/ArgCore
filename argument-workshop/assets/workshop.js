@@ -216,10 +216,6 @@
           issues.push({ level: 'warn', text: '论据“' + summarize(e.text, 'evidence') + '”和分论点“' + summarize(parent.text, 'reason') + '”关键词重合少，可能只是挂上去，未必能支撑。' });
         }
       }
-      if (!e.source) {
-        score -= 1;
-        issues.push({ level: 'tip', text: '论据“' + summarize(e.text, 'evidence') + '”还没有来源；补上作者、机构、年份或链接，真实性才可核对。' });
-      }
     });
     if (reasons.length >= 2 && !causal) {
       score -= 8;
@@ -298,7 +294,6 @@
           children.forEach(function (e) {
             lines.push('   论据：' + e.text);
             if (e.full && e.full !== e.text) lines.push('     详述：' + e.full);
-            if (e.source) lines.push('     来源：' + e.source + (e.year ? ' · ' + e.year : '') + (e.url ? ' · ' + e.url : ''));
           });
         } else {
           lines.push('   论据：（待补）');
