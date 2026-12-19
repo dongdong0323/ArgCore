@@ -54,7 +54,7 @@
     const roles = overview.map(function (role) {
       const status = role.present
         ? '<span class="coach-role-state is-on">已就位 · ' + role.count + '</span>'
-        : '<span class="coach-role-state is-off">待补充</span>';
+        : '<span class="coach-role-state is-off">' + (role.optional ? '可选' : '待补充') + '</span>';
       const tips = role.tips.map(function (t) {
         return '<li class="coach-tip coach-tip--' + t.level + '">' + esc(t.note) + '</li>';
       }).join('');

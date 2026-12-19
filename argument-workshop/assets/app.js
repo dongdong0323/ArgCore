@@ -101,11 +101,10 @@
     return {
       sample: '',
       bands: [
-        { name: '一类', min: 35, criteria: '说理很充分，论据很恰当，能有力地说服人，让人感觉“妙啊”。' },
-        { name: '二类上', min: 33, criteria: '能说服人，无功无过。' },
-        { name: '二类中', min: 31, criteria: '差不多能说服人。' },
-        { name: '二类下', min: 29, criteria: '是合题的。' },
-        { name: '三类', min: 0, criteria: '不合题。' }
+        { name: '一类卷', min: 42, base: 46, criteria: '符合题意、论点明确；论据恰当充实、论证合理；语言流畅、表达得体；结构严谨、层次分明。以46分为基准分浮动；有创意、有文采的作文可得48分以上。' },
+        { name: '二类卷', min: 33, base: 37, criteria: '符合题意、论点明确；论据较恰当充实、论证合理；语言通顺、表达大致得体；结构完整、条理清楚。以37分为基准分浮动；其中某一方面比较突出可得39分以上。' },
+        { name: '三类卷', min: 25, base: 29, criteria: '基本符合题意、论点基本明确；论据较恰当充实、论证基本合理；语言基本通顺、有少量语病；结构基本完整、条理基本清楚。以29分为基准分浮动；某一方面较好可得31分以上。' },
+        { name: '四类卷', min: 0, base: 20, criteria: '偏离题意、立意不当；论点不明确、内容空洞；语言不通顺、语病多；结构不完整、条理混乱。以20分为基准分浮动。' }
       ]
     };
   }
@@ -115,10 +114,15 @@
       if (!raw) return defaultRubric();
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed.sample !== 'string' || !Array.isArray(parsed.bands)) return defaultRubric();
+      const defaults = defaultRubric().bands;
       const bands = parsed.bands.filter(function (b) {
         return b && typeof b.name === 'string' && typeof b.criteria === 'string' && Number.isFinite(Number(b.min));
-      }).map(function (b) { return { name: b.name, min: Number(b.min), criteria: b.criteria }; });
-      const defaults = defaultRubric().bands;
+      }).map(function (b, i) {
+        return {
+          name: b.name, min: Number(b.min), criteria: b.criteria,
+          base: Number.isFinite(Number(b.base)) ? Number(b.base) : (defaults[i] ? defaults[i].base : 0)
+        };
+      });
       if (bands.length !== defaults.length) return { sample: parsed.sample, bands: defaults };
       return { sample: parsed.sample, bands: bands };
     } catch (err) {
@@ -247,7 +251,7 @@
       if (input) input.focus();
       return;
     }
-    const first = '左边是你的论证结构：先点“＋ 中心论点”写一句你愿意被反驳的判断，再新建分论证，把“分论点 → 阐释 → 论据 → 分析”一层层走完。我不替你放卡片；只负责追问。';
+    const first = '左边是你的论证结构：先点“＋ 中心论点”写一句你愿意被反驳的判断，再新建分论证，把“分论点 → 阐释 → 论据（可选）→ 分析”一层层走完。我不替你放卡片；只负责追问。';
     S.workshop = blankWorkshop(material);
     S.workshop.mode = 'free';
     S.workshop.messages = [{ id: wsId('m'), role: 'ai', text: first }];
@@ -1400,10 +1404,10 @@
     const diagnostics = [];
     if (reasons.length < 2) diagnostics.push({ level: 'warn', text: '只识别到一条分论点；论证还撑不起全文，请补第二条不同角度的理由。' });
     if (!evidence.length) {
-      diagnostics.push({ level: 'warn', text: '没有识别到具体数据、人物或事例；文章的证据主要是现象描述和主观阐发，这是当前最需要补的一环（可在图上标 ✗）。' });
+      diagnostics.push({ level: 'tip', text: '没有识别到具体数据、人物或事例。论据不是必需项；如果文章的阐释和分析足以支撑论点，也可以成立。' });
     } else {
       const bareReasons = reasons.filter(function (r, i) { return !evidence.some(function (e) { return e.reasonIndex === i; }); });
-      if (bareReasons.length) diagnostics.push({ level: 'warn', text: '有 ' + bareReasons.length + ' 条分论点暂时找不到对应论据；请补材料，或说明为什么不需要。' });
+      if (bareReasons.length) diagnostics.push({ level: 'tip', text: '有 ' + bareReasons.length + ' 条分论点没有配论据；不是必须补，先看阐释和分析能否独立撑住。' });
     }
     if (!qualifiers.length) diagnostics.push({ level: 'tip', text: '没有识别到限定词或让步（如“往往”“在一定程度上”“诚然”）。结论容易说得太满。' });
     if (!counters.length) diagnostics.push({ level: 'tip', text: '没有反方或让步；论证是单边的。加一句“有人可能会说……”并回应，会更稳。' });
@@ -1823,7 +1827,7 @@
       '<div class="export-head"><div><b>怎么摆这张图</b><small>点选、拖动、双击，就够了</small></div><button type="button" class="modal-close" data-action="close-help">×</button></div>' +
       '<ul class="help-list">' +
       '<li><b>点卡片</b>：选中它，页面底部出现操作条，可以改类型、改所属分论证、编辑、删除。</li>' +
-      '<li><b>一条分论证</b>：按“分论点 → 阐释 → 论据 → 分析 / 回扣”补完整，不只放一个观点和一个例子。</li>' +
+      '<li><b>一条分论证</b>：按“分论点 → 阐释 → 论据（可选）→ 分析 / 回扣”补完整；没有论据，讲透道理也可以。</li>' +
       '<li><b>拖左侧把手</b>：把论据拖到某条分论证下面；阐释、分析可在各自的卡片里补。</li>' +
       '<li><b>双击卡片</b>：直接在卡片里改文字；Esc 取消，⌘/Ctrl + Enter 保存。</li>' +
       '<li><b>拖不动时</b>：用操作条里的“类型 / 所属”下拉框，效果一样。</li>' +
@@ -1917,7 +1921,6 @@
           const asFor = analyses.filter(function (a) { return a.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
           const missing = [];
           if (!wsFor.length) missing.push('阐释');
-          if (!children.length) missing.push('论据');
           if (!asFor.length) missing.push('分析');
           const status = missing.length ? '缺' + missing.join(' / ') : '链条完整';
           const warrantBody = wsFor.length
@@ -1926,7 +1929,7 @@
           const evidenceBody = children.length
             ? children.map(function (e) { return nodeCardHTML(e, ws, 0, r); }).join('') +
               '<button type="button" class="arg-add-inline" data-action="add-card" data-type="evidence" data-parent-id="' + r.id + '">＋ 论据</button>'
-            : '<div class="subarg-placeholder"><b>还缺论据</b><span>用什么具体事实、数据或案例，能证明这一步？</span><button type="button" class="arg-add-inline" data-action="add-card" data-type="evidence" data-parent-id="' + r.id + '">＋ 论据</button></div>';
+            : '<div class="subarg-placeholder"><b>论据（可选）</b><span>有合适的事实、数据或案例就用；没有论据，只要阐释和分析把道理讲透，也可以成立。</span><button type="button" class="arg-add-inline" data-action="add-card" data-type="evidence" data-parent-id="' + r.id + '">＋ 论据</button></div>';
           const analysisBody = asFor.length
             ? asFor.map(function (a) { return nodeCardHTML(a, ws, 0, r); }).join('')
             : '<div class="subarg-placeholder"><b>还缺分析</b><span>这条论据怎么证明分论点？把推理写出来，并回扣中心论点。</span><button type="button" class="arg-add-inline" data-action="add-card" data-type="analysis" data-parent-id="' + r.id + '">＋ 分析</button></div>';
@@ -1942,7 +1945,7 @@
             '<div class="subarg-step-body">' + warrantBody + '</div>' +
             '</div>' +
             '<div class="subarg-step">' +
-            stageHead('③', '论据', '凭什么支持') +
+            stageHead('③', '论据（可选）', '凭什么支持') +
             '<div class="subarg-step-body">' + evidenceBody + '</div>' +
             '</div>' +
             '<div class="subarg-step">' +
@@ -1952,7 +1955,7 @@
             '</article>'
           );
         }).join('')
-      : '<div class="arg-empty">先写中心论点，再点“＋ 分论证”开始。<br>每条分论证都要走完：分论点 → 阐释 → 论据 → 分析。</div>';
+      : '<div class="arg-empty">先写中心论点，再点“＋ 分论证”开始。<br>每条分论证都要走完：分论点 → 阐释 →（可选论据）→ 分析。</div>';
     const legacy = (unlinked.length || others.length)
       ? '<section class="arg-block arg-block--pools">' +
         '<div class="arg-block-head"><span>其他</span><b>还没归位</b></div>' +
@@ -1976,8 +1979,8 @@
       '<section class="arg-block arg-block--reasons">' +
       '<div class="arg-block-head"><span>02</span><b>分论证</b>' +
       '<button type="button" class="arg-add-btn" data-action="add-card" data-type="reason">＋ 分论证</button></div>' +
-      '<div class="subarg-guide"><span>一条完整分论证</span><b>分论点</b><i>→</i><b>阐释</b><i>→</i><b>论据</b><i>→</i><b>分析 / 回扣</b></div>' +
-      '<p class="subarg-lede">不是把“分论点”和“论据”并排放；要写出它们之间的“为什么”和“怎么证明”。</p>' +
+      '<div class="subarg-guide"><span>一条完整分论证</span><b>分论点</b><i>→</i><b>阐释</b><i>→</i><b>论据（可选）</b><i>→</i><b>分析 / 回扣</b></div>' +
+      '<p class="subarg-lede">不是把“分论点”和“论据”并排放；论据可用可不用，关键是把“为什么”和“怎么证明”写出来。</p>' +
       '<div class="arg-reason-list" data-drop="reason">' + branches + '</div>' +
       '</section>' +
       '<section class="arg-block arg-block--counters">' +
@@ -2114,7 +2117,7 @@
         add('reason_warrant', '分论证不能只有分论点。先补“阐释”：它为什么成立？不要先列举子，把中间那一步道理说出来。');
         add('reason_counterexample', '有没有一种情况：这条分论点成立，但你的结论不成立？如果有，这条分论点还缺一个边界。');
       } else if (type === 'warrant') {
-        add('warrant_evidence', '这一步已经把“为什么”说出来了。现在找什么事实、数据或案例，能证明它？');
+        add('warrant_evidence', '这一步已经把“为什么”说出来了。有合适的事实、数据或案例就找；没有，也可以继续把分析写透。');
         add('warrant_assumption', '这句阐释是不是还藏着一个没说的前提？如果别人不承认这个前提，你的论证会从哪里断掉？');
       } else if (type === 'analysis') {
         add('analysis_link', '分析不是复述例子。请把它写成一句推理：论据的哪一个细节，推出了分论点的哪一层？');
@@ -2129,9 +2132,8 @@
         add('weak_spot', '现在最弱的一环是理由、证据，还是对反方的回应？你先挑一个，我继续追问。');
       }
       if (reasons.length < 2) add('reason', '再建一条不同角度的分论证；别只是把刚才那句换个说法。');
-      if (reasons.length && !warrants.length) add('warrant', '现在只有分论点和例子，中间还缺一座桥：阐释。补一句“为什么这个分论点成立”。');
-      if (reasons.length && !analyses.length) add('analysis', '论据已经放上来了，但还没有分析：它到底怎么证明分论点？把推理写出来，再回扣中心论点。');
-      if (!evidence.length) add('evidence', '例子不是通行证。这条分论证有没有一个具体的事实、数据或案例？没有的话，它现在只是判断。');
+      if (reasons.length && !warrants.length) add('warrant', '现在只有分论点，中间还缺一座桥：阐释。补一句“为什么这个分论点成立”；有没有例子都可以。');
+      if (reasons.length && !analyses.length) add('analysis', '分论点已经有了，但还没有分析：它到底怎么证明分论点？把推理写出来，再回扣中心论点。');
       if (!counters.length) add('counter', '如果我是反方，我会问：这件事有没有你没看到的代价？你准备怎么回应？');
       add('qualifier', '你的结论在什么条件下成立？试着加上“大多数 / 在一定条件下 / 短期看”，看看边界会不会更清楚。');
       add('weak_spot', '现在最弱的一环是理由、证据，还是对反方的回应？你先挑一个，我继续追问。');
@@ -2381,7 +2383,7 @@
         const a = analyses.filter(function (x) { return x.parentId === r.id; })[0];
         return '<div class="outline-sub"><h3>分论证 ' + (i + 1) + '　' + esc(r.text) + '</h3>' +
           '<p class="outline-line"><b>阐释：</b>' + esc(w ? w.text : '（待补）') + '</p>' +
-          (children.length ? children.map(evidenceHTML).join('') : '<p class="outline-empty">（待补论据）</p>') +
+          (children.length ? children.map(evidenceHTML).join('') : '<p class="outline-empty">（可选，未填论据）</p>') +
           '<p class="outline-line"><b>分析 / 回扣：</b>' + esc(a ? a.text : '（待补）') + '</p>' +
           '</div>';
       }).join('') : '<p class="outline-empty">（还没有分论证）</p>') +
@@ -2435,14 +2437,20 @@
     const sampleSim = overlapOf(bodySet, sampleSet);
     const claim = wsClaim(ws);
     const reasons = wsReasons(ws);
-    const evidence = wsEvidence(ws);
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
+    const warrantIds = {};
+    const analysisIds = {};
+    ws.nodes.forEach(function (n) {
+      if (n.type === 'warrant') warrantIds[n.parentId] = true;
+      if (n.type === 'analysis') analysisIds[n.parentId] = true;
+    });
+    const completeCount = reasons.filter(function (r) { return warrantIds[r.id] && analysisIds[r.id]; }).length;
+    const allComplete = reasons.length > 0 && completeCount === reasons.length;
     const rubricText = rubric.bands.map(function (b) { return b.criteria; }).join(' ');
     const checks = [
       { label: '中心论点', word: /论点|判断/, pass: !!claim },
-      { label: '分论点', word: /分论点|理由|递进/, pass: reasons.length >= 2 },
-      { label: '论据', word: /论据|证据|例子/, pass: evidence.length >= 1 },
-      { label: '反方', word: /反方|质疑|回应/, pass: counters.length >= 1 }
+      { label: '论证', word: /论证|阐释|分析/, pass: allComplete },
+      { label: '结构', word: /结构|层次|条理/, pass: reasons.length >= 2 }
     ];
     const active = checks.filter(function (c) { return c.word.test(rubricText); });
     const coverage = (active.length ? active.filter(function (c) { return c.pass; }).length / active.length : 0);
@@ -2453,18 +2461,21 @@
     const raw = hasSample
       ? report.score * 0.70 + sampleSim * 100 * 0.15 + coverage * 100 * 0.15
       : report.score * 0.82 + coverage * 100 * 0.18;
-    // 26 篇匿名一类文校准：整篇范文（文章梳理）把 30–40 映射到 35–40，
-    // 保留相对差距；手工构思台仍按原结构初判，避免低结构图被整体抬高。
-    const rawScore = Math.round(20 + raw * 0.2);
-    const fullArticle = !!ws.articleAnalysis;
-    const calibrated = fullArticle && rawScore >= 30 ? 35 + (rawScore - 30) * 0.5 : rawScore;
-    let score = Math.round(calibrated);
-    score = Math.max(0, Math.min(40, score));
-    if (!onTopic) score = Math.min(28, score);
-    else score = Math.max(29, score);
+    // 官方 50 分四档：一类 42–50、二类 33–41、三类 25–32、四类 0–24。
+    // 一类卷基准 46。论据数量不进入公式；没有论据、阐释和分析充分，同样可入一类。
+    let score;
+    if (raw >= 50) score = 42 + (raw - 50) * 0.16;
+    else score = 20 + raw * 0.44;
+    score = Math.round(Math.max(0, Math.min(50, score)));
+    if (!onTopic) score = Math.min(24, score);
+    else score = Math.max(25, score);
     const bands = rubric.bands.slice().sort(function (a, b) { return b.min - a.min; });
     const band = bands.find(function (b) { return score >= b.min; }) || bands[bands.length - 1];
-    return { score: score, band: band, structure: report.score, sampleSim: sampleSim, coverage: coverage, onTopic: onTopic, topicSim: topicSim, hasSample: hasSample, fullArticle: fullArticle };
+    return {
+      score: score, band: band, structure: report.score, sampleSim: sampleSim,
+      coverage: coverage, onTopic: onTopic, topicSim: topicSim, hasSample: hasSample,
+      fullArticle: !!ws.articleAnalysis, completeArguments: completeCount
+    };
   }
 
   function scoreModalHTML() {
@@ -2472,7 +2483,7 @@
     const r = ui.scoreResult || {};
     const body = r.error
       ? '<p class="score-error">' + esc(r.error) + '</p>'
-      : '<div class="score-band"><span>' + esc(r.band.name) + '</span><b>' + r.score + '</b><small>/ 40</small></div>' +
+      : '<div class="score-band"><span>' + esc(r.band.name) + '</span><b>' + r.score + '</b><small>/ 50</small></div>' +
         '<div class="score-metrics">' +
         '<div><span>结构</span><b>' + r.structure + '</b></div>' +
         '<div><span>范文贴合</span><b>' + (r.hasSample ? Math.round(r.sampleSim * 100) + '%' : '—') + '</b></div>' +
@@ -2480,7 +2491,7 @@
         '<div><span>切题</span><b>' + (r.onTopic ? '是' : '否') + '</b></div>' +
         '</div>' +
         '<p class="score-criteria">' + esc(r.band.criteria) + '</p>' +
-        '<p class="score-note">' + (r.fullArticle ? '整篇范文按 26 篇匿名一类文校准 · 本地规则初判' : '本地规则初判 · 老师最终评分') + '（不看语言与思辨深度）</p>';
+        '<p class="score-note">' + (r.fullArticle ? '整篇范文按 26 篇匿名一类文校准 · 本地规则初判' : '本地规则初判 · 老师最终评分') + '（不判语言与思辨深度；论据数量不加分，论证充分、逻辑成立，没有论据同样可按一类考虑）</p>';
     return (
       '<div class="modal-backdrop">' +
       '<div class="score-modal" role="dialog" aria-modal="true" aria-label="快速定档">' +
@@ -2972,6 +2983,7 @@
         return {
           name: (document.getElementById('rubric-name-' + i)?.value || '').trim() || b.name,
           min: Math.max(0, Math.min(100, Number(document.getElementById('rubric-min-' + i)?.value || 0))),
+          base: b.base || 0,
           criteria: (document.getElementById('rubric-criteria-' + i)?.value || '').trim() || b.criteria
         };
       });
