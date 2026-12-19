@@ -1,77 +1,78 @@
 /* =========================================================
    ArgCore · 中国传统色 × 全玻璃主题
-   颜色取自：朱砂、胭脂、鎏金、青瓷、黛青、玄青、宣纸、赭石、紫檀。
+   颜色取自：黛蓝、鎏金、月白、玄青、宣纸、赭石、紫檀；朱砂只保留在印章上。
    本文件只覆盖视觉，不改动结构、路由或数据。
    ========================================================= */
 
 :root {
-  --cn-cinnabar: #b44936;
-  --cn-cinnabar-deep: #8d3324;
-  --cn-rouge: #963d34;
+  --cn-cinnabar: #3f5c78;
+  --cn-seal: #a94334;
+  --cn-cinnabar-deep: #2c4358;
+  --cn-rouge: #7b5d70;
   --cn-gold: #c8a567;
   --cn-gold-soft: #d9bd82;
-  --cn-jade: #7fa99b;
-  --cn-jade-deep: #3f615b;
-  --cn-dai: #355550;
-  --cn-xuan: #f3ecdc;
-  --cn-ink: #17211f;
+  --cn-jade: #a27e58;
+  --cn-jade-deep: #7a5f43;
+  --cn-dai: #24394e;
+  --cn-xuan: #f4eee2;
+  --cn-ink: #1b2632;
   --cn-ochre: #b07b49;
   --cn-plum: #8a5f74;
-  --cn-night: #0d1413;
-  --cn-night-2: #14201e;
+  --cn-night: #0c1219;
+  --cn-night-2: #15202d;
   --cn-sheen: rgba(255, 247, 226, 0.13);
   --cn-sheen-soft: rgba(255, 247, 226, 0.06);
-  --cn-glass: rgba(21, 32, 29, 0.58);
-  --cn-glass-strong: rgba(15, 24, 22, 0.76);
-  --cn-glass-soft: rgba(21, 32, 29, 0.38);
+  --cn-glass: rgba(16, 26, 39, 0.58);
+  --cn-glass-strong: rgba(11, 19, 30, 0.76);
+  --cn-glass-soft: rgba(16, 26, 39, 0.38);
   --cn-border: rgba(231, 211, 170, 0.18);
   --cn-border-strong: rgba(231, 211, 170, 0.30);
-  --cn-field: rgba(8, 14, 13, 0.34);
+  --cn-field: rgba(7, 12, 20, 0.34);
   --cn-shadow: 0 26px 72px -34px rgba(0, 0, 0, 0.85);
   --cn-ease: cubic-bezier(.22, .8, .22, 1);
 }
 
 html[data-theme="dark"] {
-  --paper: #0c1413;
-  --paper-deep: #111c19;
-  --card: rgba(24, 36, 33, 0.58);
+  --paper: #0b1118;
+  --paper-deep: #111a25;
+  --card: rgba(17, 27, 40, 0.58);
   --ink: #f2ecdd;
-  --ink-soft: #b8b9a9;
-  --ink-faint: #8b978c;
+  --ink-soft: #b9c2cc;
+  --ink-faint: #8c98a4;
   --line: rgba(231, 211, 170, 0.17);
   --line-soft: rgba(231, 211, 170, 0.09);
-  --red: #b44936;
-  --red-deep: #8d3324;
-  --red-pale: rgba(180, 73, 54, 0.14);
+  --red: #3f5c78;
+  --red-deep: #2c4358;
+  --red-pale: rgba(63, 92, 120, 0.14);
   --gold: #c8a567;
   --gold-pale: rgba(200, 165, 103, 0.13);
-  --green: #7fa99b;
-  --green-pale: rgba(127, 169, 155, 0.13);
-  --glass-panel: rgba(21, 32, 29, 0.58);
-  --glass-strong: rgba(15, 24, 22, 0.78);
+  --green: #a27e58;
+  --green-pale: rgba(162, 126, 88, 0.13);
+  --glass-panel: rgba(16, 26, 39, 0.58);
+  --glass-strong: rgba(11, 19, 30, 0.78);
   --glass-border: rgba(231, 211, 170, 0.18);
   --glass-highlight: rgba(255, 247, 226, 0.10);
-  --header-bg: rgba(12, 20, 18, 0.68);
-  --panel-bg: rgba(21, 32, 29, 0.58);
+  --header-bg: rgba(9, 15, 24, 0.68);
+  --panel-bg: rgba(16, 26, 39, 0.58);
   --panel-border: rgba(231, 211, 170, 0.17);
 }
 
 html[data-theme="light"] {
-  --paper: #f3ecdc;
-  --paper-deep: #ede4d3;
+  --paper: #f4eee2;
+  --paper-deep: #ece3d2;
   --card: rgba(255, 251, 242, 0.58);
-  --ink: #24322d;
-  --ink-soft: #53635a;
-  --ink-faint: #78867d;
-  --line: rgba(47, 70, 60, 0.19);
-  --line-soft: rgba(47, 70, 60, 0.10);
-  --red: #a74632;
-  --red-deep: #843323;
-  --red-pale: rgba(167, 70, 50, 0.10);
+  --ink: #1f2c39;
+  --ink-soft: #586674;
+  --ink-faint: #7f8b96;
+  --line: rgba(40, 58, 76, 0.19);
+  --line-soft: rgba(40, 58, 76, 0.10);
+  --red: #34506a;
+  --red-deep: #2c4358;
+  --red-pale: rgba(50, 77, 102, 0.10);
   --gold: #b08a47;
   --gold-pale: rgba(176, 138, 71, 0.12);
-  --green: #5c8172;
-  --green-pale: rgba(92, 129, 114, 0.11);
+  --green: #967650;
+  --green-pale: rgba(146, 112, 78, 0.11);
   --glass-panel: rgba(255, 250, 239, 0.50);
   --glass-strong: rgba(255, 251, 242, 0.74);
   --glass-border: rgba(255, 255, 255, 0.72);
@@ -89,23 +90,23 @@ html[data-theme="light"] {
   --cn-sheen-soft: rgba(255, 255, 255, 0.24);
 }
 
-/* ---------------- 背景：玄青 / 宣纸，青瓷与鎏金微光 ---------------- */
+/* ---------------- 背景：玄青 / 宣纸，黛蓝与鎏金微光 ---------------- */
 html[data-theme="dark"] body {
   color: var(--ink);
-  background-color: #0b1211;
+  background-color: #0b1118;
   background-image:
-    radial-gradient(1000px 600px at 50% -12%, rgba(70, 111, 101, 0.26), transparent 62%),
+    radial-gradient(1000px 600px at 50% -12%, rgba(75, 107, 138, 0.26), transparent 62%),
     radial-gradient(760px 520px at 92% 14%, rgba(198, 161, 91, 0.12), transparent 62%),
-    radial-gradient(720px 520px at 5% 84%, rgba(159, 62, 45, 0.12), transparent 66%);
+    radial-gradient(720px 520px at 5% 84%, rgba(63, 92, 120, 0.12), transparent 66%);
   background-attachment: fixed;
 }
 html[data-theme="light"] body {
   color: var(--ink);
   background-color: #f2e9d8;
   background-image:
-    radial-gradient(1000px 600px at 50% -12%, rgba(127, 169, 155, 0.26), transparent 62%),
+    radial-gradient(1000px 600px at 50% -12%, rgba(75, 107, 138, 0.18), transparent 62%),
     radial-gradient(760px 520px at 92% 14%, rgba(200, 165, 103, 0.18), transparent 62%),
-    radial-gradient(720px 520px at 5% 84%, rgba(180, 73, 54, 0.08), transparent 66%);
+    radial-gradient(720px 520px at 5% 84%, rgba(63, 92, 120, 0.08), transparent 66%);
   background-attachment: fixed;
 }
 html[data-theme] #app {
@@ -182,10 +183,10 @@ html[data-theme] :is(
   .mat-filter.is-on, .tp-tab.is-on, .tp-read-mode.is-on, .sp-filter.is-on,
   .site-seal, .brand-seal, .hero-seal, .sp-topic-seal, .path-seal
 ) {
-  background: linear-gradient(145deg, rgba(196, 86, 63, 0.96), rgba(132, 47, 34, 0.96)) !important;
+  background: linear-gradient(145deg, rgba(80, 110, 142, 0.96), rgba(44, 67, 90, 0.96)) !important;
   border-color: rgba(255, 236, 199, 0.32) !important;
   color: #fff8ec !important;
-  box-shadow: 0 18px 44px -18px rgba(132, 47, 34, 0.85), inset 0 1px 0 rgba(255, 248, 232, 0.22) !important;
+  box-shadow: 0 18px 44px -18px rgba(44, 67, 90, 0.85), inset 0 1px 0 rgba(255, 248, 232, 0.22) !important;
 }
 html[data-theme] :is(.site-btn--primary, .btn-primary, .btn-send, .bar-btn.bar-claim):hover,
 html[data-theme] :is(.site-btn--primary, .btn-primary, .btn-send, .bar-btn.bar-claim):focus-visible {
@@ -233,7 +234,7 @@ html[data-theme] :is(.node-card.type-counter) {
   border-color: rgba(184, 137, 157, 0.32) !important;
 }
 html[data-theme] :is(.node-card.type-claim) {
-  background: linear-gradient(145deg, rgba(180, 73, 54, 0.16), transparent 58%), var(--cn-glass) !important;
+  background: linear-gradient(145deg, rgba(63, 92, 120, 0.16), transparent 58%), var(--cn-glass) !important;
   border-color: rgba(200, 165, 103, 0.36) !important;
 }
 html[data-theme] :is(.node-card.is-selected) {
@@ -247,7 +248,7 @@ html[data-theme] :is(.site-btn--ghost, .btn-ghost) {
   color: var(--ink-soft) !important;
 }
 html[data-theme] :is(.evidence-fab) {
-  background: linear-gradient(180deg, #4d7269 0%, #2d4c47 100%) !important;
+  background: linear-gradient(180deg, #4b6b8a 0%, #2f4c66 100%) !important;
   color: #fbf3e2 !important;
   border-color: rgba(231, 211, 170, 0.22) !important;
   box-shadow: 0 18px 46px -18px rgba(0, 0, 0, 0.78) !important;
@@ -301,8 +302,12 @@ html[data-theme="light"] :is(.site-btn--primary, .btn-primary, .btn-send, .bar-b
   color: #fff8ec !important;
 }
 html[data-theme="dark"] .site-seal,
+html[data-theme] .brand-seal,
 html[data-theme="dark"] .brand-seal {
-  background: linear-gradient(145deg, #c96a50 0%, #8f3325 100%) !important;
+  background: linear-gradient(145deg, #b95640 0%, #8f3325 100%) !important;
+  color: #fff8ec !important;
+  border: 1px solid rgba(255, 236, 199, 0.32) !important;
+  box-shadow: 0 10px 28px -12px rgba(143, 51, 37, 0.75) !important;
 }
 
 /* ---------------- 补齐：教练、模式切换与底部入口 ---------------- */
@@ -326,25 +331,25 @@ html[data-theme] :is(.mat-card-head, .sp-item-head) {
   background: transparent !important;
 }
 
-/* ---------------- 浅色：宣纸底 + 青瓷玻璃，避免发白 ---------------- */
+/* ---------------- 浅色：宣纸底 + 月白玻璃，避免发白 ---------------- */
 html[data-theme="light"] {
-  --cn-glass: rgba(225, 239, 232, 0.56);
-  --cn-glass-strong: rgba(236, 247, 241, 0.78);
-  --cn-glass-soft: rgba(225, 239, 232, 0.38);
-  --card: rgba(233, 244, 238, 0.56);
-  --panel-bg: rgba(233, 244, 238, 0.56);
-  --glass-panel: rgba(225, 239, 232, 0.56);
-  --glass-strong: rgba(236, 247, 241, 0.78);
-  --paper: #f2ead9;
-  --paper-deep: #e9dfcc;
+  --cn-glass: rgba(238, 232, 220, 0.56);
+  --cn-glass-strong: rgba(246, 241, 231, 0.78);
+  --cn-glass-soft: rgba(238, 232, 220, 0.38);
+  --card: rgba(245, 239, 228, 0.56);
+  --panel-bg: rgba(245, 239, 228, 0.56);
+  --glass-panel: rgba(238, 232, 220, 0.56);
+  --glass-strong: rgba(246, 241, 231, 0.78);
+  --paper: #f4eee2;
+  --paper-deep: #ece3d2;
   --cn-sheen: rgba(255, 255, 255, 0.50);
 }
 html[data-theme="light"] body {
   background-color: #ebe1ce;
   background-image:
-    radial-gradient(1000px 620px at 50% -12%, rgba(116, 158, 146, 0.36), transparent 62%),
+    radial-gradient(1000px 620px at 50% -12%, rgba(75, 107, 138, 0.18), transparent 62%),
     radial-gradient(760px 520px at 92% 14%, rgba(196, 158, 92, 0.22), transparent 62%),
-    radial-gradient(720px 520px at 5% 84%, rgba(164, 74, 55, 0.10), transparent 66%);
+    radial-gradient(720px 520px at 5% 84%, rgba(146, 112, 78, 0.08), transparent 66%);
 }
 html[data-theme="light"] :is(
   .tp-ev-item, .sp-note-card, .sp-block, .tp-lab-bad, .tp-check-item, .chip,
@@ -486,8 +491,8 @@ html[data-theme] :is(.landing, .article-tool) {
 html[data-theme="light"] .landing-input,
 html[data-theme="light"] .article-input {
   background: rgba(255, 255, 255, 0.62);
-  border-color: rgba(40, 58, 51, 0.12);
-  color: #1c2623;
+  border-color: rgba(40, 58, 76, 0.12);
+  color: #1f2c39;
 }
 
 /* 分论证里的连接层：阐释 / 分析 */
@@ -501,3 +506,42 @@ html[data-theme] :is(.node-card.type-analysis) {
 }
 html[data-theme="light"] :is(.node-card.type-warrant) { background: linear-gradient(145deg, rgba(95, 130, 145, 0.12), transparent 62%), rgba(255, 255, 255, 0.9) !important; }
 html[data-theme="light"] :is(.node-card.type-analysis) { background: linear-gradient(145deg, rgba(162, 125, 78, 0.12), transparent 62%), rgba(255, 255, 255, 0.9) !important; }
+
+
+/* =========================================================
+   2026 字体：思源宋体（正文）+ 霞鹜文楷（标题 / 界面）
+   参考豆瓣阅读、微信读书的字体选择；无网络字体，使用系统回退。
+   ========================================================= */
+:root {
+  --kai: "LXGW WenKai Screen", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "FangSong", "Songti SC", serif;
+  --serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", "FangSong", serif;
+  --book: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", "FangSong", serif;
+  --sans: var(--kai);
+}
+html[data-theme] body,
+html[data-theme] button,
+html[data-theme] input,
+html[data-theme] textarea,
+html[data-theme] select {
+  font-family: var(--serif) !important;
+}
+html[data-theme] :is(
+  h1, h2, h3, h4,
+  .brand-kicker, .landing h1, .article-title, .workshop-titleline b,
+  .level-head h2, .board-head b, .arg-block-head b, .subarg-no,
+  .ev-head b, .toulmin-head b, .coach-panel-head b, .ufb-title,
+  .score-band span, .brand-seal
+) {
+  font-family: var(--kai) !important;
+}
+html[data-theme] :is(.btn, .bar-btn, .text-btn, .chat-chip, .ev-tab, .node-type, .node-parent, .subarg-step-head b) {
+  font-family: var(--kai) !important;
+}
+
+/* 印章只保留一点朱砂，其余走黛蓝 / 鎏金 / 月白 */
+html[data-theme] .masthead .brand-seal {
+  background: linear-gradient(145deg, #b95640 0%, #8f3325 100%) !important;
+  color: #fff8ec !important;
+  border: 1px solid rgba(255, 236, 199, 0.32) !important;
+  box-shadow: 0 10px 28px -12px rgba(143, 51, 37, 0.75) !important;
+}
