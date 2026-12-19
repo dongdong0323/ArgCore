@@ -46,7 +46,7 @@ python3 -m http.server 4173 --directory dist
 
 - 所有聊天、卡片、结构检查都保存在浏览器 `localStorage`。
 - 右上角按钮切换日间 / 夜间；主题选择也会保存在本机。
-- 管理员总览：打开 `#/admin`，或点页面底部“管理员模式”。
+- 管理员总览：平台教师入口 `/_teacher/_shared/` 会直接进入；本机 `#/admin` 仍使用 PIN。
 
 > 构建产物可以直接放到任意子目录；`base: './'` 会使用相对资源路径。
 
@@ -192,7 +192,7 @@ python3 -m http.server 4173 --directory dist
 
 ## 4. 管理员模式
 
-打开 `index.html#/admin`，或点页面底部“管理员模式”。
+平台教师入口走 `/_teacher/_shared/`；本机可打开 `index.html#/admin`。
 
 这是只读总览，不需要逐关作答，直接看：
 
