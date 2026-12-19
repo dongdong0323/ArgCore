@@ -247,7 +247,7 @@
       if (input) input.focus();
       return;
     }
-    const first = '左边是你的论证结构：先点“＋ 中心论点”写一句你愿意被反驳的判断，再自己加理由、论据和反方。我不替你放卡片；只负责追问。';
+    const first = '左边是你的论证结构：先点“＋ 中心论点”写一句你愿意被反驳的判断，再新建分论证，把“分论点 → 阐释 → 论据 → 分析”一层层走完。我不替你放卡片；只负责追问。';
     S.workshop = blankWorkshop(material);
     S.workshop.mode = 'free';
     S.workshop.messages = [{ id: wsId('m'), role: 'ai', text: first }];
@@ -275,12 +275,19 @@
   function wsEvidence(ws) {
     return ws.nodes.filter(function (n) { return n.type === 'evidence'; });
   }
+  function wsWarrants(ws) {
+    return ws.nodes.filter(function (n) { return n.type === 'warrant'; });
+  }
+  function wsAnalyses(ws) {
+    return ws.nodes.filter(function (n) { return n.type === 'analysis'; });
+  }
   function wsNode(ws, id) {
     return ws.nodes.find(function (n) { return n.id === id; });
   }
   function wsOrder(ws, type, parentId) {
+    const childType = type === 'evidence' || type === 'warrant' || type === 'analysis';
     const same = ws.nodes.filter(function (n) {
-      return n.type === type && (type !== 'evidence' || n.parentId === parentId);
+      return n.type === type && (!childType || n.parentId === parentId);
     });
     return same.reduce(function (m, n) { return Math.max(m, n.order || 0); }, 0) + 1;
   }
@@ -288,6 +295,8 @@
     return {
       claim: ws.nodes.filter(function (n) { return n.type === 'claim'; }).length,
       reason: ws.nodes.filter(function (n) { return n.type === 'reason'; }).length,
+      warrant: ws.nodes.filter(function (n) { return n.type === 'warrant'; }).length,
+      analysis: ws.nodes.filter(function (n) { return n.type === 'analysis'; }).length,
       evidence: ws.nodes.filter(function (n) { return n.type === 'evidence'; }).length,
       counter: ws.nodes.filter(function (n) { return n.type === 'counter'; }).length,
       other: ws.nodes.filter(function (n) { return n.type === 'other'; }).length
@@ -488,7 +497,7 @@
       '<ul class="report-issues">' + report.issues.map(function (issue) {
         return '<li class="issue-' + issue.level + '">' + esc(issue.text) + '</li>';
       }).join('') + '</ul>' +
-      '<div class="report-stats">论点 ' + (report.stats.claim ? '1' : '0') + ' · 分论点 ' + report.stats.reasons + ' · 论据 ' + report.stats.evidence + ' · 未归位 ' + report.stats.unlinked + '</div>' +
+      reportStatsHTML(report) +
       '</div>'
     );
   }
@@ -552,7 +561,7 @@
   function activeEvidenceTarget(ws) {
     const selected = ui.selectedNodeId ? wsNode(ws, ui.selectedNodeId) : null;
     if (selected && selected.type === 'reason') return selected;
-    if (selected && selected.type === 'evidence' && selected.parentId) {
+    if (selected && ['evidence', 'warrant', 'analysis'].indexOf(selected.type) !== -1 && selected.parentId) {
       const parent = wsNode(ws, selected.parentId);
       if (parent && parent.type === 'reason') return parent;
     }
@@ -993,10 +1002,10 @@
     const target = ui.evidenceTargetId ? wsNode(ws, ui.evidenceTargetId) : null;
     const targetIndex = target ? reasons.findIndex(function (r) { return r.id === target.id; }) + 1 : 0;
     const context = target
-      ? '<div class="ev-context"><span>正在为</span><b>分论点 ' + targetIndex + ' · ' + esc(target.text.slice(0, 60)) + '</b></div>'
-      : '<div class="ev-context"><span>按材料和中心论点</span><b>还没有分论点；先把中心论点写清楚。</b></div>';
+      ? '<div class="ev-context"><span>正在为</span><b>分论证 ' + targetIndex + ' · ' + esc(target.text.slice(0, 60)) + '</b></div>'
+      : '<div class="ev-context"><span>按材料和中心论点</span><b>还没有分论证；先把分论点写清楚。</b></div>';
     const status = ui.evidenceLoading
-      ? '<div class="ev-web-status is-loading"><span class="ev-spinner"></span>正在上网找论据，并和当前分论点匹配……</div>'
+      ? '<div class="ev-web-status is-loading"><span class="ev-spinner"></span>正在上网找论据，并和当前分论证匹配……</div>'
       : (ui.evidenceError
         ? '<div class="ev-web-status is-error">' + esc(ui.evidenceError) + '</div>'
         : (web.length ? '<div class="ev-web-status">已联网找到 ' + web.length + ' 条参考论据</div>' : ''));
@@ -1030,7 +1039,7 @@
       '<textarea id="evidence-request" class="ev-request" rows="2" placeholder="例如：一个关于外部奖励削弱内在动机的实验、一个真实案例，或一句名言">' + esc(ui.evidenceQuery || '') + '</textarea>' +
       '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-request">立即联网</button><span class="ev-auto-hint">输入后会自动联网，按 Enter 立即查找</span></div>' +
       status + webCards + localCards + empty +
-      '<p class="ev-warning">论据助手会按当前分论点和你的要求联网查找，结果直接回到这里，不打开外部搜索页，也不会自动写进结构。联网结果只是参考；需要核对时点来源即可。</p>';
+      '<p class="ev-warning">论据助手会按当前分论证和你的要求联网查找，结果直接回到这里，不打开外部搜索页，也不会自动写进结构。联网结果只是参考；需要核对时点来源即可。</p>';
   }
 
   function evidenceInlineHTML(ws) {
@@ -1773,11 +1782,11 @@
     if (!node || ui.editingNodeId) return '';
     const reasons = wsReasons(ws);
     const typeSelect = '<label class="bar-field"><span>类型</span><select data-action="set-type" data-id="' + node.id + '">' +
-      ['claim', 'reason', 'evidence', 'counter', 'other'].map(function (t) {
+      ['claim', 'reason', 'warrant', 'analysis', 'evidence', 'counter', 'other'].map(function (t) {
         return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + (window.Workshop.TYPE_LABEL[t] || t) + '</option>';
       }).join('') + '</select></label>';
-    const parentSelect = node.type === 'evidence'
-      ? '<label class="bar-field"><span>挂到</span><select data-action="set-parent" data-id="' + node.id + '">' +
+    const parentSelect = ['evidence', 'warrant', 'analysis'].indexOf(node.type) !== -1
+      ? '<label class="bar-field"><span>所属</span><select data-action="set-parent" data-id="' + node.id + '">' +
         '<option value="">未归位</option>' +
         reasons.map(function (r) {
           return '<option value="' + r.id + '"' + (node.parentId === r.id ? ' selected' : '') + '>' + esc(r.text.slice(0, 22)) + '</option>';
@@ -1809,10 +1818,11 @@
       '<div class="help-modal" role="dialog" aria-modal="true" aria-label="操作说明">' +
       '<div class="export-head"><div><b>怎么摆这张图</b><small>点选、拖动、双击，就够了</small></div><button type="button" class="modal-close" data-action="close-help">×</button></div>' +
       '<ul class="help-list">' +
-      '<li><b>点卡片</b>：选中它，页面底部出现操作条，可以改类型、挂论据、编辑、删除。</li>' +
-      '<li><b>拖左侧把手</b>：把想法拖进分论点、把论据拖到某条分论点下面。拖到目标上会高亮。</li>' +
+      '<li><b>点卡片</b>：选中它，页面底部出现操作条，可以改类型、改所属分论证、编辑、删除。</li>' +
+      '<li><b>一条分论证</b>：按“分论点 → 阐释 → 论据 → 分析 / 回扣”补完整，不只放一个观点和一个例子。</li>' +
+      '<li><b>拖左侧把手</b>：把论据拖到某条分论证下面；阐释、分析可在各自的卡片里补。</li>' +
       '<li><b>双击卡片</b>：直接在卡片里改文字；Esc 取消，⌘/Ctrl + Enter 保存。</li>' +
-      '<li><b>拖不动时</b>：用操作条里的“类型 / 挂到”下拉框，效果一样。</li>' +
+      '<li><b>拖不动时</b>：用操作条里的“类型 / 所属”下拉框，效果一样。</li>' +
       '<li><b>撤销</b>：⌘Z / Ctrl+Z；重做：⇧⌘Z / Ctrl+Shift+Z。</li>' +
       '</ul>' +
       '<div class="help-shortcuts"><span><kbd>Tab</kbd> 切换卡片</span><span><kbd>Enter</kbd> 选中</span><span><kbd>E</kbd> 编辑</span><span><kbd>Delete</kbd> 删除</span></div>' +
@@ -1835,7 +1845,7 @@
       '<button type="button" class="btn btn-primary" data-action="confirm-material">开始构思<span class="btn-arrow">→</span></button>' +
       '<button type="button" class="landing-article" data-action="open-article">已经有一篇文章？去拆解它<span>→</span></button>' +
       '</div>' +
-      '<p class="landing-note">左边自己写中心论点、分论点和论据；右边只提问，不替你搭结构。</p>' +
+      '<p class="landing-note">左边自己写中心论点、分论证和反方；右边只提问，不替你搭结构。</p>' +
       '</section>'
     );
   }
@@ -1884,31 +1894,66 @@
     if (ws.articleAnalysis) return articleBoardHTML(ws);
     const claim = wsClaim(ws);
     const reasons = wsReasons(ws);
+    const warrants = ws.nodes.filter(function (n) { return n.type === 'warrant'; });
+    const analyses = ws.nodes.filter(function (n) { return n.type === 'analysis'; });
     const evidence = wsEvidence(ws);
-    const unlinked = evidence.filter(function (e) {
-      return !reasons.some(function (r) { return r.id === e.parentId; });
+    const unlinked = ws.nodes.filter(function (n) {
+      return ['evidence', 'warrant', 'analysis'].indexOf(n.type) !== -1 &&
+        !reasons.some(function (r) { return r.id === n.parentId; });
     });
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
     const others = ws.nodes.filter(function (n) { return n.type === 'other'; });
+    const stageHead = function (no, title, hint) {
+      return '<div class="subarg-step-head"><span class="subarg-step-no">' + no + '</span><b>' + title + '</b><small>' + hint + '</small></div>';
+    };
     const branches = reasons.length
       ? reasons.map(function (r, i) {
           const children = evidence.filter(function (e) { return e.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
+          const wsFor = warrants.filter(function (w) { return w.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
+          const asFor = analyses.filter(function (a) { return a.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
+          const missing = [];
+          if (!wsFor.length) missing.push('阐释');
+          if (!children.length) missing.push('论据');
+          if (!asFor.length) missing.push('分析');
+          const status = missing.length ? '缺' + missing.join(' / ') : '链条完整';
+          const warrantBody = wsFor.length
+            ? wsFor.map(function (w) { return nodeCardHTML(w, ws, 0, r); }).join('')
+            : '<div class="subarg-placeholder"><b>还缺阐释</b><span>为什么这条分论点成立？先把“为什么”说出来，不要只把例子贴上来。</span><button type="button" class="arg-add-inline" data-action="add-card" data-type="warrant" data-parent-id="' + r.id + '">＋ 阐释</button></div>';
+          const evidenceBody = children.length
+            ? children.map(function (e) { return nodeCardHTML(e, ws, 0, r); }).join('') +
+              '<button type="button" class="arg-add-inline" data-action="add-card" data-type="evidence" data-parent-id="' + r.id + '">＋ 论据</button>'
+            : '<div class="subarg-placeholder"><b>还缺论据</b><span>用什么具体事实、数据或案例，能证明这一步？</span><button type="button" class="arg-add-inline" data-action="add-card" data-type="evidence" data-parent-id="' + r.id + '">＋ 论据</button></div>';
+          const analysisBody = asFor.length
+            ? asFor.map(function (a) { return nodeCardHTML(a, ws, 0, r); }).join('')
+            : '<div class="subarg-placeholder"><b>还缺分析</b><span>这条论据怎么证明分论点？把推理写出来，并回扣中心论点。</span><button type="button" class="arg-add-inline" data-action="add-card" data-type="analysis" data-parent-id="' + r.id + '">＋ 分析</button></div>';
           return (
-            '<div class="arg-branch" data-drop="attach" data-reason-id="' + r.id + '">' +
-            '<div class="arg-branch-reason">' + nodeCardHTML(r, ws, i + 1) + '</div>' +
-            '<div class="arg-branch-evidence">' +
-            (children.length ? children.map(function (e) { return nodeCardHTML(e, ws, 0, r); }).join('') : '<div class="branch-drop">还没有论据</div>') +
-            '<button type="button" class="arg-add-inline" data-action="add-card" data-type="evidence" data-parent-id="' + r.id + '">＋ 论据</button>' +
+            '<article class="subarg" data-drop="attach" data-reason-id="' + r.id + '">' +
+            '<div class="subarg-head"><span class="subarg-no">分论证 ' + (i + 1) + '</span><small class="subarg-status' + (missing.length ? '' : ' is-complete') + '">' + status + '</small></div>' +
+            '<div class="subarg-step">' +
+            stageHead('①', '分论点', '你要别人相信什么') +
+            '<div class="subarg-step-body">' + nodeCardHTML(r, ws, i + 1) + '</div>' +
             '</div>' +
-            '</div>'
+            '<div class="subarg-step">' +
+            stageHead('②', '阐释', '为什么成立') +
+            '<div class="subarg-step-body">' + warrantBody + '</div>' +
+            '</div>' +
+            '<div class="subarg-step">' +
+            stageHead('③', '论据', '凭什么支持') +
+            '<div class="subarg-step-body">' + evidenceBody + '</div>' +
+            '</div>' +
+            '<div class="subarg-step">' +
+            stageHead('④', '分析 / 回扣', '怎么证明分论点') +
+            '<div class="subarg-step-body">' + analysisBody + '</div>' +
+            '</div>' +
+            '</article>'
           );
         }).join('')
-      : '<div class="arg-empty">先写中心论点，再点“＋ 分论点”开始。<br>结构由你自己搭，质疑助手只提问。</div>';
+      : '<div class="arg-empty">先写中心论点，再点“＋ 分论证”开始。<br>每条分论证都要走完：分论点 → 阐释 → 论据 → 分析。</div>';
     const legacy = (unlinked.length || others.length)
       ? '<section class="arg-block arg-block--pools">' +
         '<div class="arg-block-head"><span>其他</span><b>还没归位</b></div>' +
         '<div class="board-trays">' +
-        (unlinked.length ? '<div class="board-pool"><div class="pool-head"><span>未挂接论据</span></div>' + unlinked.map(function (e) { return nodeCardHTML(e, ws); }).join('') + '</div>' : '') +
+        (unlinked.length ? '<div class="board-pool"><div class="pool-head"><span>未归位卡片</span></div>' + unlinked.map(function (e) { return nodeCardHTML(e, ws); }).join('') + '</div>' : '') +
         (others.length ? '<div class="board-pool"><div class="pool-head"><span>其他想法</span></div>' + others.map(function (n) { return nodeCardHTML(n, ws); }).join('') + '</div>' : '') +
         '</div></section>'
       : '';
@@ -1925,8 +1970,10 @@
       '</div>' +
       '</section>' +
       '<section class="arg-block arg-block--reasons">' +
-      '<div class="arg-block-head"><span>02</span><b>分论点与论据</b>' +
-      '<button type="button" class="arg-add-btn" data-action="add-card" data-type="reason">＋ 分论点</button></div>' +
+      '<div class="arg-block-head"><span>02</span><b>分论证</b>' +
+      '<button type="button" class="arg-add-btn" data-action="add-card" data-type="reason">＋ 分论证</button></div>' +
+      '<div class="subarg-guide"><span>一条完整分论证</span><b>分论点</b><i>→</i><b>阐释</b><i>→</i><b>论据</b><i>→</i><b>分析 / 回扣</b></div>' +
+      '<p class="subarg-lede">不是把“分论点”和“论据”并排放；要写出它们之间的“为什么”和“怎么证明”。</p>' +
       '<div class="arg-reason-list" data-drop="reason">' + branches + '</div>' +
       '</section>' +
       '<section class="arg-block arg-block--counters">' +
@@ -1948,8 +1995,8 @@
     const suggested = node.type === 'other' && node.suggestedType && node.suggestedType !== 'other'
       ? '<span class="node-suggested">规则判为' + (window.Workshop.TYPE_LABEL[node.suggestedType] || '想法') + '</span>'
       : '';
-    const parentLabel = node.type === 'evidence' && parent
-      ? '<span class="node-parent">支撑：分论点 ' + (wsReasons(ws).findIndex(function (r) { return r.id === parent.id; }) + 1) + '</span>'
+    const parentLabel = ['evidence', 'warrant', 'analysis'].indexOf(node.type) !== -1 && parent
+      ? '<span class="node-parent">' + (node.type === 'evidence' ? '支撑：分论证 ' : '属于：分论证 ') + (wsReasons(ws).findIndex(function (r) { return r.id === parent.id; }) + 1) + '</span>'
       : '';
     const content = editing
       ? '<textarea id="node-edit" class="node-edit" data-id="' + node.id + '" rows="2">' + esc(node.text) + '</textarea>' +
@@ -1968,7 +2015,7 @@
 
   /* ---------------- 聊天 ---------------- */
   function chatHTML(ws) {
-    const chips = ['这条理由缺什么？', '帮我想一个反方', '我想要一条论据', '我卡住了'];
+    const chips = ['这条分论证缺什么？', '帮我想一个反方', '我想要一条论据', '我卡住了'];
     return (
       '<aside class="chat-panel">' +
       '<div class="chat-head"><div><b>质疑助手</b><small>不替你搭结构，只追问</small></div></div>' +
@@ -1994,6 +2041,16 @@
     );
   }
 
+  function reportStatsHTML(report) {
+    const st = report.stats || {};
+    return '<div class="report-stats">论点 ' + (st.claim ? '1' : '0') +
+      ' · 分论证 ' + (st.reasons || 0) + '（完整 ' + (st.complete || 0) + '）' +
+      ' · 阐释 ' + (st.warrants || 0) +
+      ' · 论据 ' + (st.evidence || 0) +
+      ' · 分析 ' + (st.analyses || 0) +
+      ' · 未归位 ' + (st.unlinked || 0) + '</div>';
+  }
+
   function reportHTML(report) {
     return (
       '<div class="chat-report">' +
@@ -2003,7 +2060,7 @@
         return '<li class="issue-' + issue.level + '">' + esc(issue.text) + '</li>';
       }).join('') +
       '</ul>' +
-      '<div class="report-stats">论点 ' + (report.stats.claim ? '1' : '0') + ' · 分论点 ' + report.stats.reasons + ' · 论据 ' + report.stats.evidence + ' · 未归位 ' + report.stats.unlinked + '</div>' +
+      reportStatsHTML(report) +
       '</div>'
     );
   }
@@ -2023,6 +2080,8 @@
   function socraticReply(ws, type, latestText) {
     const claim = wsClaim(ws);
     const reasons = wsReasons(ws);
+    const warrants = ws.nodes.filter(function (n) { return n.type === 'warrant'; });
+    const analyses = ws.nodes.filter(function (n) { return n.type === 'analysis'; });
     const evidence = wsEvidence(ws);
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
     const asked = ws.askedQuestions || (ws.askedQuestions = {});
@@ -2048,8 +2107,14 @@
         add('claim_scope', '你的结论是说所有学校、所有学生，还是只说眼前这一类？范围一变，结论还成立吗？');
         add('claim_definition', '你这句话里的关键词——比如“利 / 弊 / 关键”——具体指什么？先把定义说清楚，不然后面会各说各的。');
       } else if (type === 'reason') {
-        add('reason_warrant', '先停在这条理由上：它为什么能推出你的中心论点？中间还缺哪一步？把那一步补出来。');
-        add('reason_counterexample', '有没有一种情况：这条理由成立，但你的结论不成立？如果有，你的理由还缺一个边界。');
+        add('reason_warrant', '分论证不能只有分论点。先补“阐释”：它为什么成立？不要先列举子，把中间那一步道理说出来。');
+        add('reason_counterexample', '有没有一种情况：这条分论点成立，但你的结论不成立？如果有，这条分论点还缺一个边界。');
+      } else if (type === 'warrant') {
+        add('warrant_evidence', '这一步已经把“为什么”说出来了。现在找什么事实、数据或案例，能证明它？');
+        add('warrant_assumption', '这句阐释是不是还藏着一个没说的前提？如果别人不承认这个前提，你的论证会从哪里断掉？');
+      } else if (type === 'analysis') {
+        add('analysis_link', '分析不是复述例子。请把它写成一句推理：论据的哪一个细节，推出了分论点的哪一层？');
+        add('analysis_center', '这条分论证又怎么回到中心论点？它证明的是中心论点的哪一部分？');
       } else if (type === 'evidence') {
         add('evidence_scope', '这个例子能证明到哪一步？它和你的结论对象一致吗？');
         add('evidence_link', '它只能证明“发生过”。它怎么证明“所以应该 / 所以弊大于利”？中间那一步呢？');
@@ -2059,8 +2124,10 @@
       } else {
         add('weak_spot', '现在最弱的一环是理由、证据，还是对反方的回应？你先挑一个，我继续追问。');
       }
-      if (reasons.length < 2) add('reason', '再给一条不同角度的理由；别只是把刚才那句换个说法。');
-      if (!evidence.length) add('evidence', '例子不是通行证。你这条理由，有没有一个具体的事实、数据或案例？没有的话，它现在只是判断。');
+      if (reasons.length < 2) add('reason', '再建一条不同角度的分论证；别只是把刚才那句换个说法。');
+      if (reasons.length && !warrants.length) add('warrant', '现在只有分论点和例子，中间还缺一座桥：阐释。补一句“为什么这个分论点成立”。');
+      if (reasons.length && !analyses.length) add('analysis', '论据已经放上来了，但还没有分析：它到底怎么证明分论点？把推理写出来，再回扣中心论点。');
+      if (!evidence.length) add('evidence', '例子不是通行证。这条分论证有没有一个具体的事实、数据或案例？没有的话，它现在只是判断。');
       if (!counters.length) add('counter', '如果我是反方，我会问：这件事有没有你没看到的代价？你准备怎么回应？');
       add('qualifier', '你的结论在什么条件下成立？试着加上“大多数 / 在一定条件下 / 短期看”，看看边界会不会更清楚。');
       add('weak_spot', '现在最弱的一环是理由、证据，还是对反方的回应？你先挑一个，我继续追问。');
@@ -2159,10 +2226,19 @@
       node.type = 'reason';
       node.parentId = claim ? claim.id : null;
       node.order = wsOrder(ws, 'reason', null);
-    } else if (type === 'evidence') {
-      node.type = 'evidence';
-      node.parentId = null;
-      node.order = wsOrder(ws, 'evidence', null);
+    } else if (type === 'evidence' || type === 'warrant' || type === 'analysis') {
+      let parent = node.parentId ? wsNode(ws, node.parentId) : null;
+      if (!parent || parent.type !== 'reason') {
+        const rs = wsReasons(ws).filter(function (r) { return r.id !== id; });
+        if (!rs.length) {
+          toast('先有分论点，再放到分论证里。');
+          return;
+        }
+        parent = rs[rs.length - 1];
+      }
+      node.type = type;
+      node.parentId = parent.id;
+      node.order = wsOrder(ws, type, parent.id);
     } else if (type === 'counter') {
       node.type = 'counter';
       node.parentId = null;
@@ -2182,11 +2258,12 @@
     const ws = ensureWorkshop();
     const node = wsNode(ws, id);
     if (!node) return;
+    if (['evidence', 'warrant', 'analysis'].indexOf(node.type) === -1) return;
     pushHistory();
     ui.selectedNodeId = id;
-    node.type = 'evidence';
-    node.parentId = parentId || null;
-    node.order = wsOrder(ws, 'evidence', node.parentId);
+    const parent = parentId ? wsNode(ws, parentId) : null;
+    node.parentId = parent && parent.type === 'reason' ? parentId : null;
+    node.order = wsOrder(ws, node.type, node.parentId);
     markDirty(ws);
     save();
     render();
@@ -2266,6 +2343,8 @@
   function outlineSheetHTML(ws) {
     const claim = wsClaim(ws);
     const reasons = wsReasons(ws);
+    const warrants = ws.nodes.filter(function (n) { return n.type === 'warrant'; });
+    const analyses = ws.nodes.filter(function (n) { return n.type === 'analysis'; });
     const evidence = wsEvidence(ws);
     const counters = ws.nodes.filter(function (n) { return n.type === 'counter'; });
     const others = ws.nodes.filter(function (n) { return n.type === 'other'; });
@@ -2288,16 +2367,20 @@
     };
     return (
       '<article class="outline-sheet">' +
-      '<header class="outline-sheet-head"><div class="outline-kicker">ARGUMENT OUTLINE / 议论文构思提纲</div><h1>' + esc(title) + '</h1><p>中心论点 · 分论点 · 论据</p></header>' +
+      '<header class="outline-sheet-head"><div class="outline-kicker">ARGUMENT OUTLINE / 议论文构思提纲</div><h1>' + esc(title) + '</h1><p>中心论点 · 分论证 · 阐释 · 论据 · 分析</p></header>' +
       (material ? '<section class="outline-sec"><span class="outline-no">' + materialNo + '</span><h2>作文材料</h2><p class="outline-material">' + esc(material) + '</p></section>' : '' ) +
       '<section class="outline-sec"><span class="outline-no">' + claimNo + '</span><h2>中心论点</h2><p class="outline-claim">' + (claim ? esc(claim.text) : '（还没有中心论点）') + '</p></section>' +
-      '<section class="outline-sec"><span class="outline-no">' + subNo + '</span><h2>分论点</h2>' +
+      '<section class="outline-sec"><span class="outline-no">' + subNo + '</span><h2>分论证</h2>' +
       (reasons.length ? reasons.map(function (r, i) {
         const children = evidence.filter(function (e) { return e.parentId === r.id; }).sort(function (a, b) { return a.order - b.order; });
-        return '<div class="outline-sub"><h3>分论点 ' + (i + 1) + '　' + esc(r.text) + '</h3>' +
+        const w = warrants.filter(function (x) { return x.parentId === r.id; })[0];
+        const a = analyses.filter(function (x) { return x.parentId === r.id; })[0];
+        return '<div class="outline-sub"><h3>分论证 ' + (i + 1) + '　' + esc(r.text) + '</h3>' +
+          '<p class="outline-line"><b>阐释：</b>' + esc(w ? w.text : '（待补）') + '</p>' +
           (children.length ? children.map(evidenceHTML).join('') : '<p class="outline-empty">（待补论据）</p>') +
+          '<p class="outline-line"><b>分析 / 回扣：</b>' + esc(a ? a.text : '（待补）') + '</p>' +
           '</div>';
-      }).join('') : '<p class="outline-empty">（还没有分论点）</p>') +
+      }).join('') : '<p class="outline-empty">（还没有分论证）</p>') +
       '</section>' +
       (counters.length ? '<section class="outline-sec"><span class="outline-no">' + counterNo + '</span><h2>质疑 / 反方</h2>' + counters.map(function (c) { return '<p class="outline-line">· ' + esc(c.text) + '</p>'; }).join('') + '</section>' : '') +
       (others.length ? '<section class="outline-sec"><span class="outline-no">' + otherNo + '</span><h2>想法池</h2>' + others.map(function (o) { return '<p class="outline-line">· ' + esc(o.text) + '</p>'; }).join('') + '</section>' : '') +
@@ -2532,16 +2615,23 @@
       return;
     }
     let parent = null;
-    if (type === 'evidence') {
+    if (type === 'evidence' || type === 'warrant' || type === 'analysis') {
       parent = parentId ? wsNode(ws, parentId) : null;
       if (!parent || parent.type !== 'reason') {
-        toast('先点分论点下面的“＋ 论据”。');
+        toast('先点一条分论证里的“＋ ' + (type === 'warrant' ? '阐释' : (type === 'analysis' ? '分析' : '论据')) + '”。');
         return;
       }
     }
     if (type === 'reason') parent = claim;
     pushHistory();
-    const templates = { claim: '在这里写中心论点', reason: '在这里写分论点', evidence: '在这里写论据', counter: '在这里写质疑或反方' };
+    const templates = {
+      claim: '在这里写中心论点',
+      reason: '在这里写分论点',
+      warrant: '写一句：这条分论点为什么成立？',
+      analysis: '写一句：这条论据怎样证明分论点，并回扣中心论点？',
+      evidence: '在这里写论据',
+      counter: '在这里写质疑或反方'
+    };
     const node = {
       id: wsId('n'),
       text: templates[type] || '',
@@ -2639,7 +2729,7 @@
     if (!under) return null;
     let zone = under.closest('[data-drop]');
     if (!zone) return null;
-    if (zone.dataset.drop === 'attach' && node.type !== 'evidence') {
+    if (zone.dataset.drop === 'attach' && ['evidence', 'warrant', 'analysis'].indexOf(node.type) === -1) {
       return zone.closest('.board-panel').querySelector('[data-drop="reason"]');
     }
     return zone;
@@ -2652,9 +2742,9 @@
     });
     if (!zone) return;
     const labels = {
-      attach: '挂到这条分论点',
+      attach: '挂到这条分论证',
       claim: '设为中心论点',
-      reason: '放到分论点区',
+      reason: '放到分论证区',
       evidence: '放回论据池',
       counter: '放到质疑区',
       other: '放到想法池'
