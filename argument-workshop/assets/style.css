@@ -3616,3 +3616,87 @@ html[data-theme] .coach-fab-icon {
 
 .teacher-note h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 18px; }
 .teacher-note p { margin: 0; color: var(--ink-soft); font-size: 12.5px; line-height: 1.85; }
+
+/* 论据助手：网页内联输出，不弹抽屉 */
+.evidence-inline {
+  margin: 0 0 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  background: var(--glass-strong);
+  box-shadow: 0 26px 64px -36px rgba(0, 0, 0, 0.7);
+  -webkit-backdrop-filter: blur(26px) saturate(140%);
+  backdrop-filter: blur(26px) saturate(140%);
+  overflow: hidden;
+  animation: evInlineIn 0.22s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes evInlineIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.evidence-inline .ev-body { flex: none; overflow: visible; padding: 12px 14px 16px; }
+.evidence-inline .ev-tabs { background: rgba(255, 255, 255, 0.015); }
+.ev-context {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(214, 182, 120, 0.25);
+  border-radius: 10px;
+  background: rgba(214, 182, 120, 0.055);
+}
+.ev-context span { color: var(--ink-faint); font-size: 9px; letter-spacing: .08em; }
+.ev-context b { color: var(--ink); font-family: var(--book); font-size: 12.5px; font-weight: 500; line-height: 1.65; }
+.ev-found-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ev-found-card {
+  padding: 11px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.028);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.ev-found-card.is-added {
+  border-color: rgba(214, 182, 120, 0.42);
+  background: rgba(214, 182, 120, 0.055);
+}
+.ev-found-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ev-found-meta span { color: var(--ink-faint); font-size: 9px; line-height: 1.5; }
+.ev-found-meta em {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid rgba(214, 182, 120, 0.35);
+  border-radius: 999px;
+  color: #d6b878;
+  font-size: 8.5px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.ev-found-title { display: block; margin-top: 6px; color: var(--ink); font-family: var(--book); font-size: 12.5px; font-weight: 600; line-height: 1.55; }
+.ev-found-text { margin-top: 6px; color: var(--ink-soft); font-family: var(--book); font-size: 11.5px; line-height: 1.75; word-break: break-word; }
+.ev-found-url { display: block; margin-top: 6px; color: var(--ink-faint); font-size: 9px; overflow-wrap: anywhere; }
+.evidence-inline .ev-warning { margin-bottom: 0; }
+html[data-theme="light"] .evidence-inline {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 32px 80px -42px rgba(42, 60, 52, 0.42);
+}
+html[data-theme="light"] .evidence-inline .ev-tabs { background: rgba(255, 255, 255, 0.25); }
+html[data-theme="light"] .ev-context { border-color: rgba(151, 109, 49, 0.16); background: rgba(151, 109, 49, 0.055); }
+html[data-theme="light"] .ev-context b { color: #1c2623; }
+html[data-theme="light"] .ev-found-card { border-color: rgba(40, 58, 51, 0.10); background: rgba(255, 255, 255, 0.5); }
+html[data-theme="light"] .ev-found-card.is-added { border-color: rgba(151, 109, 49, 0.3); background: rgba(151, 109, 49, 0.06); }
+html[data-theme="light"] .ev-found-title { color: #1c2623; }
+html[data-theme="light"] .ev-found-text { color: #4d5b55; }
+html[data-theme="light"] .ev-found-meta span { color: #6f7c76; }
+html[data-theme="light"] .ev-found-meta em { color: #8a6844; border-color: rgba(151, 109, 49, 0.28); }
+@media (max-width: 900px) {
+  .ev-found-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .evidence-inline { margin-bottom: 10px; border-radius: 14px; }
+  .evidence-inline .ev-body { padding: 10px; }
+  .evidence-inline .ev-head { padding: 12px 12px 8px; }
+  .evidence-inline .ev-head b { font-size: 16px; }
+  .ev-found-grid { gap: 8px; }
+}
+@media print {
+  .evidence-inline { display: none !important; }
+}
