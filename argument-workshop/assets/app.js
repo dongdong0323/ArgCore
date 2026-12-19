@@ -9,6 +9,8 @@
   const TEACHER_PIN_KEY = 'argument-workshop-teacher-pin-v1';
   const TEACHER_SESSION_KEY = 'argument-workshop-teacher-session';
   const DRAFT_KEY = 'argument-workshop-chat-draft-v1';
+  const USAGE_FEEDBACK_URL = 'https://v.wjx.cn/vm/mB7dKKS.aspx';
+  const PLATFORM_TEACHER_ROUTE = /\/_teacher(?:\/|$)/.test(location.pathname);
   const app = document.getElementById('app');
 
   function defaultState() {
@@ -73,8 +75,10 @@
   };
   ui.materialReady = !!(S.workshop && S.workshop.material && !S.workshop.mode);
   ui.chatDraft = loadDraft();
-  let teacherUnlocked = false;
-  try { teacherUnlocked = sessionStorage.getItem(TEACHER_SESSION_KEY) === '1'; } catch (err) { /* ignore */ }
+  let teacherUnlocked = PLATFORM_TEACHER_ROUTE;
+  if (!teacherUnlocked) {
+    try { teacherUnlocked = sessionStorage.getItem(TEACHER_SESSION_KEY) === '1'; } catch (err) { /* ignore */ }
+  }
   let history = [];
   let future = [];
   let theme = readTheme();
@@ -2607,9 +2611,11 @@
 
   function adminHTML() {
     if (!teacherUnlocked) return teacherGateHTML();
+    const platform = PLATFORM_TEACHER_ROUTE;
     return (
-      '<div class="admin-head"><div class="admin-kicker">教师设置</div><h2 class="level-tag">课堂设置</h2></div>' +
-      '<section class="admin-section teacher-note"><h3>教师设置</h3><p>快速定档是学生功能，不需要教师配置。这里只保留本机备份和导入；教师仍可查看学生提交的反馈与最终评分。</p></section>' +
+      '<div class="admin-head"><div class="admin-kicker">' + (platform ? '平台教师视图' : '教师设置') + '</div><h2 class="level-tag">' + (platform ? '管理后台' : '课堂设置') + '</h2></div>' +
+      '<section class="admin-section teacher-note"><h3>使用反馈</h3><p>学生反馈现在通过问卷星收集；收到的结果请用发布账号登录问卷星后台查看。本页不再保存本地使用反馈。</p><div class="admin-actions"><a class="btn btn-primary" href="' + USAGE_FEEDBACK_URL + '" target="_blank" rel="noopener noreferrer">打开反馈问卷</a></div></section>' +
+      '<section class="admin-section"><h3>本机备份</h3><p>快速定档是学生功能，不需要教师配置。这里保留本机备份和导入。</p></section>' +
       '<div class="admin-actions"><button type="button" class="btn btn-primary" data-action="home">打开构思台</button><button type="button" class="btn btn-ghost" data-action="export-backup">下载全部备份</button><button type="button" class="btn btn-ghost" data-action="choose-backup">导入备份</button><input id="backup-file" type="file" accept="application/json,.json" hidden /></div>'
     );
   }
@@ -3657,5 +3663,16 @@
   });
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeunload', save);
+  if (PLATFORM_TEACHER_ROUTE) {
+    teacherUnlocked = true;
+    try { sessionStorage.setItem(TEACHER_SESSION_KEY, '1'); } catch (err) { /* ignore */ }
+    if (location.hash !== '#/admin') {
+      try {
+        window.history.replaceState(null, '', location.pathname + location.search + '#/admin');
+      } catch (err) {
+        location.hash = '#/admin';
+      }
+    }
+  }
   route();
 })();

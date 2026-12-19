@@ -79,6 +79,7 @@ pnpm run dev
 - 点击后直接打开问卷星：<https://v.wjx.cn/vm/mB7dKKS.aspx>，回收记录在问卷星后台查看；不再写入本机，也不再使用页面内教师汇总。
 - 「提交作业」「教师设置」入口已从学生页脚移除；工作区页脚现在保留「使用反馈 / 论据库 / 清空构思」。
 - 模块源码在 `argument-workshop/assets/usage-feedback.js`。
+- 平台教师入口 `/_teacher/_shared/` 会直接进入教师管理后台，不再落回学生首页；普通 `#/admin` 仍保留本机 PIN。
 
 ## 主页面：构思台 / 素材库并列
 
