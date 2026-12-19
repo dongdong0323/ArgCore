@@ -89,7 +89,7 @@
     try {
       const raw = localStorage.getItem(LIB_KEY);
       const list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list.filter(function (x) { return x && x.id && x.title && x.source && x.detail; }) : [];
+      return Array.isArray(list) ? list.filter(function (x) { return x && x.id && x.detail; }) : [];
     } catch (err) {
       return [];
     }
@@ -360,9 +360,10 @@
 
   function footerHTML() {
     const onAdmin = ui.view === 'admin';
+    const inWorkshop = ui.view === 'workshop' && !!(S.workshop && S.workshop.mode);
     return (
       '<footer class="site-foot"><span>议论文构思台</span><span class="foot-right">' +
-      '<button type="button" class="text-btn" data-action="' + (onAdmin ? 'home' : 'admin') + '">' + (onAdmin ? '返回构思台' : '教师设置') + '</button>' +
+      (onAdmin ? '<button type="button" class="text-btn" data-action="home">返回构思台</button>' : (inWorkshop ? '<button type="button" class="text-btn foot-library" data-action="open-library">论据库</button>' : '')) +
       (onAdmin ? '' : '<button type="button" class="text-btn" data-action="reset">清空构思</button>') +
       '</span></footer>' +
       '<div id="toast" class="toast" role="status" aria-live="polite"></div>'
@@ -944,13 +945,11 @@
   function evidenceFormHTML() {
     return (
       '<div class="ev-form">' +
-      '<div class="ev-form-title">新增论据</div>' +
-      '<label>标题<input id="ev-title" type="text" placeholder="一句话标题" /></label>' +
-      '<label>来源 / 作者 / 机构<input id="ev-source" type="text" placeholder="必填：论文、报告、媒体或机构" /></label>' +
-      '<div class="ev-form-row"><label>年份<input id="ev-year" type="text" placeholder="2024" /></label><label>链接<input id="ev-url" type="url" placeholder="https://" /></label></div>' +
-      '<label>详细内容<textarea id="ev-detail" rows="5" placeholder="把原文、数据、研究结论完整写下来。可以长，之后在卡片上由你自己概括。"></textarea></label>' +
-      '<label>适用方向（可选）<textarea id="ev-note" rows="2" placeholder="这段证据可以用在哪些分论点？有什么边界？"></textarea></label>' +
-      '<label class="ev-verify"><input id="ev-verify" type="checkbox" /> 我已核对来源真实，并确认它和分论点相关</label>' +
+      '<div class="ev-form-title">新增一条论据</div>' +
+      '<label>一句话标题（可选）<input id="ev-title" type="text" placeholder="例如：过度辩护效应实验" /></label>' +
+      '<label>论据内容<textarea id="ev-detail" rows="4" placeholder="写下事实、数据、案例或你读到的一句话。"></textarea></label>' +
+      '<div class="ev-form-row"><label>来源 / 作者（可选）<input id="ev-source" type="text" placeholder="不填也能存" /></label><label>链接（可选）<input id="ev-url" type="url" placeholder="https://" /></label></div>' +
+      '<label>适用方向（可选）<textarea id="ev-note" rows="2" placeholder="适合放在哪种分论证里？有什么边界？"></textarea></label>' +
       '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-save">存入我的论据库</button><button type="button" class="ev-btn" data-action="evidence-cancel-form">取消</button></div>' +
       '</div>'
     );
@@ -960,15 +959,15 @@
     if (!item) return '';
     return (
       '<div class="ev-use">' +
-      '<div class="ev-use-title">用这条论据支撑分论点</div>' +
+      '<div class="ev-use-title">用这条论据支撑分论证</div>' +
       '<p class="ev-use-source">' + esc(item.title) + ' · ' + esc(item.source) + '</p>' +
       '<label>用你自己的话概括（必填，最多 60 字）<textarea id="ev-use-summary" rows="3" maxlength="60" placeholder="不要复制全文。只写这张卡片要显示的一句概括。">' + esc(ui.evidenceUseSummary) + '</textarea></label>' +
-      '<div class="ev-label">放到哪些分论点下</div>' +
+      '<div class="ev-label">放到哪些分论证下</div>' +
       (wsReasons(ws).length
         ? '<div class="ev-targets">' + wsReasons(ws).map(function (r, i) {
-            return '<label class="ev-check"><input type="checkbox" data-evidence-target="' + r.id + '"' + (ui.evidenceUseTargets.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论点 ' + (i + 1) + ' · ' + esc(r.text.slice(0, 28)) + '</span></label>';
+            return '<label class="ev-check"><input type="checkbox" data-evidence-target="' + r.id + '"' + (ui.evidenceUseTargets.indexOf(r.id) !== -1 ? ' checked' : '') + ' /><span>分论证 ' + (i + 1) + ' · ' + esc(r.text.slice(0, 28)) + '</span></label>';
           }).join('') + '</div>'
-        : '<p class="ev-empty">还没有分论点。先在论证结构里建一条。</p>') +
+        : '<p class="ev-empty">还没有分论证。先在论证结构里建一条。</p>') +
       '<div class="ev-form-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use-save">加入论证结构</button><button type="button" class="ev-btn" data-action="evidence-use-cancel">取消</button></div>' +
       '</div>'
     );
@@ -978,20 +977,20 @@
     const useItem = evidenceById(ui.evidenceUseId);
     if (useItem) return evidenceUseHTML(ws, useItem);
     return (
-      '<div class="ev-lib-head"><span>我的论据库</span><button type="button" class="ev-btn" data-action="evidence-add-form">＋ 新增</button></div>' +
+      '<div class="ev-lib-head"><span>我的论据库</span><small>小模块：保存 / 取用自己的论据，不会自动写入结构</small><button type="button" class="ev-btn" data-action="evidence-add-form">＋ 新增</button></div>' +
       (ui.evidenceFormOpen ? evidenceFormHTML() : '') +
       (evidenceLibrary.length
         ? evidenceLibrary.map(function (item) {
             const open = ui.evidenceDetailId === item.id;
             return '<article class="ev-item">' +
-              '<div class="ev-item-head"><b>' + esc(item.title) + '</b><small>' + esc(item.source) + (item.year ? ' · ' + esc(item.year) : '') + '</small></div>' +
+              '<div class="ev-item-head"><b>' + esc(item.title || item.detail.slice(0, 24)) + '</b><small>' + esc(item.source || '自记') + (item.year ? ' · ' + esc(item.year) : '') + '</small></div>' +
               '<p class="ev-item-preview">' + esc(item.detail.slice(0, open ? 1400 : 110)) + (item.detail.length > (open ? 1400 : 110) ? '…' : '') + '</p>' +
               (open && item.note ? '<p class="ev-item-note">适用方向：' + esc(item.note) + '</p>' : '') +
               (open && item.url ? '<a class="ev-link" href="' + esc(item.url) + '" target="_blank" rel="noopener">打开来源 ↗</a>' : '') +
-              '<div class="ev-item-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use" data-id="' + item.id + '">用于分论点</button><button type="button" class="ev-btn" data-action="evidence-detail" data-id="' + item.id + '">' + (open ? '收起' : '展开') + '</button><button type="button" class="ev-btn ev-btn-danger" data-action="evidence-delete" data-id="' + item.id + '">删除</button></div>' +
+              '<div class="ev-item-actions"><button type="button" class="ev-btn ev-btn-primary" data-action="evidence-use" data-id="' + item.id + '">用于分论证</button><button type="button" class="ev-btn" data-action="evidence-detail" data-id="' + item.id + '">' + (open ? '收起' : '展开') + '</button><button type="button" class="ev-btn ev-btn-danger" data-action="evidence-delete" data-id="' + item.id + '">删除</button></div>' +
               '</article>';
           }).join('')
-        : '')
+        : '<p class="ev-empty">还没有自己的论据。可以点“＋ 新增”记一条，也可以先去联网找。</p>')
     );
   }
 
@@ -1044,10 +1043,15 @@
 
   function evidenceInlineHTML(ws) {
     if (!ui.evidenceOpen) return '';
+    const tab = ui.evidenceTab === 'library' ? 'library' : 'find';
     return (
       '<section id="evidence-inline" class="evidence-inline" aria-label="论据助手">' +
-      '<div class="ev-head"><div><b>论据助手</b><small>想要什么论据，直接说</small></div><button type="button" class="ev-close" data-action="close-evidence" aria-label="关闭">×</button></div>' +
-      '<div class="ev-body">' + evidenceFindHTML(ws) + '</div>' +
+      '<div class="ev-head"><div><b>论据助手</b><small>联网找，也能保存自己的小论据库</small></div><button type="button" class="ev-close" data-action="close-evidence" aria-label="关闭">×</button></div>' +
+      '<div class="ev-tabs">' +
+      '<button type="button" class="ev-tab' + (tab === 'find' ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="find">联网找</button>' +
+      '<button type="button" class="ev-tab' + (tab === 'library' ? ' is-active' : '') + '" data-action="evidence-tab" data-tab="library">我的论据库 <span>' + evidenceLibrary.length + '</span></button>' +
+      '</div>' +
+      '<div class="ev-body">' + (tab === 'library' ? evidenceLibraryHTML(ws) : evidenceFindHTML(ws)) + '</div>' +
       '</section>'
     );
   }
@@ -2543,7 +2547,7 @@
         if (!data || data.version !== 1) throw new Error('version');
         if (data.workshop) S.workshop = data.workshop;
         if (Array.isArray(data.evidenceLibrary)) {
-          evidenceLibrary = data.evidenceLibrary.filter(function (x) { return x && x.id && x.title && x.source && x.detail; });
+          evidenceLibrary = data.evidenceLibrary.filter(function (x) { return x && x.id && x.detail; });
           saveEvidenceLibrary();
         }
         if (data.rubric && Array.isArray(data.rubric.bands)) saveRubric(data.rubric);
@@ -3125,23 +3129,19 @@
       const title = (document.getElementById('ev-title')?.value || '').trim();
       const source = (document.getElementById('ev-source')?.value || '').trim();
       const detail = (document.getElementById('ev-detail')?.value || '').trim();
-      if (!title || !source || !detail) {
-        toast('标题、来源和详细内容都要填。');
-        return;
-      }
-      if (!document.getElementById('ev-verify')?.checked) {
-        toast('请先核对来源真实、切题。');
+      if (!detail) {
+        toast('先写下论据内容。');
         return;
       }
       evidenceLibrary.unshift({
         id: wsId('ev'),
-        title: title,
-        source: source,
+        title: title || detail.slice(0, 24),
+        source: source || '自记',
         url: (document.getElementById('ev-url')?.value || '').trim(),
-        year: (document.getElementById('ev-year')?.value || '').trim(),
+        year: '',
         detail: detail,
         note: (document.getElementById('ev-note')?.value || '').trim(),
-        verified: true,
+        verified: false,
         createdAt: Date.now()
       });
       saveEvidenceLibrary();
@@ -3180,7 +3180,7 @@
         return;
       }
       if (!targets.length) {
-        toast('至少选择一个分论点。');
+        toast('至少选择一个分论证。');
         return;
       }
       const ws = ensureWorkshop();

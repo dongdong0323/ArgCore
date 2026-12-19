@@ -23,18 +23,18 @@
     { id: 'stuck', label: '卡壳' }
   ];
   var USEFUL = [
-    { id: 'share', label: '课前分享素材池' },
-    { id: 'topic', label: '善行银行 · 一题多证' },
-    { id: 'workshop', label: '构思台（搭论证图）' },
+    { id: 'workshop', label: '构思台（搭分论证）' },
+    { id: 'evidence', label: '联网找论据' },
+    { id: 'library', label: '我的论据库' },
     { id: 'coach', label: '教练追问' },
-    { id: 'exemplar', label: '范文参照' },
+    { id: 'article', label: '文章拆解' },
     { id: 'none', label: '暂时还没用到' }
   ];
   var STUCK = [
     { id: 'start', label: '不知从哪开始' },
     { id: 'evidence', label: '论据找不到' },
-    { id: 'reason', label: '分论点不会搭' },
-    { id: 'warrant', label: '论证接不上' },
+    { id: 'reason', label: '分论证不会搭' },
+    { id: 'warrant', label: '阐释 / 分析接不上' },
     { id: 'ui', label: '页面操作不顺' },
     { id: 'none', label: '没卡住' }
   ];
@@ -135,7 +135,7 @@
         '<div class="ufb-thanks">' +
         '<div class="ufb-thanks-mark">✓</div>' +
         '<h3>收到啦，谢谢反馈</h3>' +
-        '<p>你的意见会用来调整素材库和构思台；如果还想补充，可以再点一次。</p>' +
+        '<p>你的意见会用来调整构思台和论据助手；如果还想补充，可以再点一次。</p>' +
         '<div class="ufb-actions"><button type="button" class="btn btn-ghost" data-ufb-action="close">关闭</button></div>' +
         '</div>'
       );
@@ -247,7 +247,7 @@
   }
 
   function openReview() {
-    if (!isTeacher()) { toast('请先在教师设置解锁。'); return; }
+    if (!isTeacher()) { toast('使用反馈汇总需要教师身份。'); return; }
     mode = 'review';
     mountPanel();
   }
@@ -322,7 +322,7 @@
       float.type = 'button';
       float.className = 'ufb-float';
       float.dataset.ufbEntry = 'float';
-      float.textContent = '反馈';
+      float.textContent = '使用反馈';
       document.body.appendChild(float);
     }
     /* 构思台页脚：补一个文字入口；教师再补汇总入口。 */
@@ -331,7 +331,7 @@
       if (!foot.querySelector('[data-ufb-entry="form"]')) {
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'text-btn';
+        btn.className = 'text-btn ufb-foot-btn';
         btn.dataset.ufbEntry = 'form';
         btn.textContent = '使用反馈';
         foot.insertBefore(btn, foot.firstChild);
