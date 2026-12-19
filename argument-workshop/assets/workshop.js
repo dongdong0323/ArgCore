@@ -5,6 +5,8 @@
   const TYPE_LABEL = {
     claim: '中心论点',
     reason: '分论点',
+    warrant: '阐释',
+    analysis: '分析 / 回扣',
     evidence: '论据',
     counter: '质疑 / 反方',
     other: '想法'
@@ -155,6 +157,8 @@
     const nodes = state.nodes || [];
     const claim = nodes.find(function (n) { return n.type === 'claim'; });
     const reasons = nodes.filter(function (n) { return n.type === 'reason'; });
+    const warrants = nodes.filter(function (n) { return n.type === 'warrant'; });
+    const analyses = nodes.filter(function (n) { return n.type === 'analysis'; });
     const evidence = nodes.filter(function (n) { return n.type === 'evidence'; });
     const counters = nodes.filter(function (n) { return n.type === 'counter'; });
     const unlinked = evidence.filter(function (e) {
@@ -166,6 +170,17 @@
     const reasonsWithout = reasons.filter(function (r) {
       return !evidence.some(function (e) { return e.parentId === r.id; });
     });
+    const reasonsWithoutWarrant = reasons.filter(function (r) {
+      return !warrants.some(function (w) { return w.parentId === r.id; });
+    });
+    const reasonsWithoutAnalysis = reasons.filter(function (r) {
+      return evidence.some(function (e) { return e.parentId === r.id; }) && !analyses.some(function (a) { return a.parentId === r.id; });
+    });
+    const completeReasons = reasons.filter(function (r) {
+      return warrants.some(function (w) { return w.parentId === r.id; }) &&
+        evidence.some(function (e) { return e.parentId === r.id; }) &&
+        analyses.some(function (a) { return a.parentId === r.id; });
+    });
     const causal = reasons.some(function (r) {
       return /(因为|由于|如果|一旦|就会|说明|意味着|导致|只有|才能|否则)/.test(r.text);
     });
@@ -175,7 +190,7 @@
 
     if (!claim) {
       score -= 30;
-      issues.push({ level: 'critical', text: '还没有中心论点。先在右侧写出你真正想说的判断，再谈分论点。' });
+      issues.push({ level: 'critical', text: '还没有中心论点。先在左侧写出你真正想说的判断，再谈分论证。' });
     } else {
       if (cnLen(claim.text) < 12) {
         score -= 10;
@@ -189,23 +204,39 @@
 
     if (!reasons.length) {
       score -= 25;
-      issues.push({ level: 'critical', text: '没有任何“分论点”。至少补两条理由，说明你为什么这样判断。' });
+      issues.push({ level: 'critical', text: '还没有“分论证”。至少建两条，每条都要走完：分论点 → 阐释 → 论据 → 分析。' });
     } else if (reasons.length === 1) {
       score -= 20;
-      issues.push({ level: 'warn', text: '现在只有一条分论点。再加一条不同角度的理由，文章才撑得起来。' });
+      issues.push({ level: 'warn', text: '现在只有一条分论证。再加一条不同角度的分论证，文章才撑得起来。' });
     }
 
+    if (!warrants.length) {
+      score -= 8;
+      issues.push({ level: 'warn', text: '还没有“阐释”。分论证不能只有分论点和例子；先说明分论点为什么成立。' });
+    }
+    if (!analyses.length) {
+      score -= 8;
+      issues.push({ level: 'warn', text: '还没有“分析 / 回扣”。论据不会自动等于结论，要写出它怎么证明分论点。' });
+    }
     if (!evidence.length) {
       score -= 20;
-      issues.push({ level: 'warn', text: '还没有论据。给至少一条分论点配一个例子、数据或新闻。' });
+      issues.push({ level: 'warn', text: '还没有论据。给至少一条分论证配一个例子、数据或新闻。' });
     }
     unlinked.forEach(function (e) {
       score -= 6;
-      issues.push({ level: 'warn', text: '论据“' + summarize(e.text, 'evidence') + '”还悬在论据池里，没有挂到任何一条分论点上。' });
+      issues.push({ level: 'warn', text: '论据“' + summarize(e.text, 'evidence') + '”还悬在论据池里，没有挂到任何一条分论证上。' });
     });
     reasonsWithout.slice(0, 2).forEach(function (r) {
       score -= 4;
-      issues.push({ level: 'tip', text: '分论点“' + summarize(r.text, 'reason') + '”还没有配论据。' });
+      issues.push({ level: 'tip', text: '分论证“' + summarize(r.text, 'reason') + '”还没有配论据。' });
+    });
+    reasonsWithoutWarrant.slice(0, 2).forEach(function (r) {
+      score -= 2;
+      issues.push({ level: 'tip', text: '分论证“' + summarize(r.text, 'reason') + '”还缺阐释：它为什么成立？' });
+    });
+    reasonsWithoutAnalysis.slice(0, 2).forEach(function (r) {
+      score -= 2;
+      issues.push({ level: 'tip', text: '分论证“' + summarize(r.text, 'reason') + '”有了论据，还缺分析：它怎么证明分论点？' });
     });
     evidence.slice(0, 5).forEach(function (e) {
       const parent = reasons.find(function (r) { return r.id === e.parentId; });
@@ -219,17 +250,17 @@
     });
     if (reasons.length >= 2 && !causal) {
       score -= 8;
-      issues.push({ level: 'warn', text: '分论点里缺少“因为 / 如果 / 就会”这样的推理词，读起来更像并列的观点，不像一条逻辑链。' });
+      issues.push({ level: 'warn', text: '分论点句里缺少“因为 / 如果 / 就会”这样的推理词，读起来更像并列的观点。' });
     }
     duplicates.forEach(function (pair) {
       score -= 5;
-      issues.push({ level: 'tip', text: '这两条分论点意思很近：“' + summarize(pair[0].text, 'reason') + '”与“' + summarize(pair[1].text, 'reason') + '”，可以考虑合并或换一个角度。' });
+      issues.push({ level: 'tip', text: '这两条分论点句意思很近：“' + summarize(pair[0].text, 'reason') + '”与“' + summarize(pair[1].text, 'reason') + '”，可以考虑合并或换一个角度。' });
     });
     if (!counters.length) {
       issues.push({ level: 'tip', text: '还没有反方或质疑。不是必须写，但补一句“有人可能会说……”再回应，分论点会更稳。' });
     }
     if (!issues.length) {
-      issues.push({ level: 'good', text: '中心论点、分论点、论据都在，逻辑链基本成形。可以带着这张图去写全文了。' });
+      issues.push({ level: 'good', text: '中心论点、分论点、阐释、论据、分析都在，分论证的链条完整。可以带着这张图去写全文了。' });
     }
 
     score = Math.max(20, Math.min(98, Math.round(score)));
@@ -245,10 +276,13 @@
       stats: {
         claim: !!claim,
         reasons: reasons.length,
+        warrants: warrants.length,
+        analyses: analyses.length,
         evidence: evidence.length,
         counters: counters.length,
         unlinked: unlinked.length,
-        withEvidence: reasonsWithEvidence.length
+        withEvidence: reasonsWithEvidence.length,
+        complete: completeReasons.length
       }
     };
   }
@@ -257,14 +291,17 @@
     const claim = (state.nodes || []).find(function (n) { return n.type === 'claim'; });
     const reasons = (state.nodes || []).filter(function (n) { return n.type === 'reason'; });
     const counters = (state.nodes || []).filter(function (n) { return n.type === 'counter'; });
+    const cleanEnd = function (value) { return String(value || '').replace(/[。！？!?]+$/g, ''); };
     const parts = [];
-    if (claim) parts.push('我的判断是：' + claim.text);
+    if (claim) parts.push('我的判断是：' + cleanEnd(claim.text));
     reasons.slice(0, 2).forEach(function (r) {
-      const t = /^因为/.test(r.text) ? r.text : '因为' + stripReason(r.text);
+      const t = /^因为/.test(r.text) ? cleanEnd(r.text) : '因为' + stripReason(r.text);
       parts.push(t);
     });
-    if (counters[0]) parts.push('有人可能会说：' + counters[0].text);
-    if (claim) parts.push('但这些质疑并不能改变我的判断');
+    if (counters[0]) {
+      parts.push('有人可能会说：' + cleanEnd(counters[0].text));
+      if (claim) parts.push('但这些质疑并不能改变我的判断');
+    }
     return parts.length ? parts.join('；') + '。' : '（还没有形成逻辑链）';
   }
 
@@ -273,6 +310,8 @@
     const messages = state.messages || [];
     const claim = nodes.find(function (n) { return n.type === 'claim'; });
     const reasons = nodes.filter(function (n) { return n.type === 'reason'; });
+    const warrants = nodes.filter(function (n) { return n.type === 'warrant'; });
+    const analyses = nodes.filter(function (n) { return n.type === 'analysis'; });
     const evidence = nodes.filter(function (n) { return n.type === 'evidence'; });
     const counters = nodes.filter(function (n) { return n.type === 'counter'; });
     const others = nodes.filter(function (n) { return n.type === 'other'; });
@@ -283,13 +322,16 @@
     lines.push(claim ? claim.text : '（还没有中心论点）');
     lines.push('');
 
-    lines.push('二、分论点链');
+    lines.push('二、分论证链');
     if (!reasons.length) {
-      lines.push('（还没有分论点。先补两条“为什么”）');
+      lines.push('（还没有分论证。先补两条，每条走完分论点 → 阐释 → 论据 → 分析）');
     } else {
       reasons.forEach(function (r, i) {
-        lines.push((i + 1) + '. ' + r.text);
+        const w = warrants.filter(function (x) { return x.parentId === r.id; })[0];
+        const a = analyses.filter(function (x) { return x.parentId === r.id; })[0];
         const children = evidence.filter(function (e) { return e.parentId === r.id; });
+        lines.push((i + 1) + '. 分论点：' + r.text);
+        lines.push('   阐释：' + (w ? w.text : '（待补）'));
         if (children.length) {
           children.forEach(function (e) {
             lines.push('   论据：' + e.text);
@@ -298,6 +340,7 @@
         } else {
           lines.push('   论据：（待补）');
         }
+        lines.push('   分析 / 回扣：' + (a ? a.text : '（待补）'));
       });
     }
     lines.push('');

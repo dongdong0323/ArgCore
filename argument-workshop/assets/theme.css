@@ -489,3 +489,15 @@ html[data-theme="light"] .article-input {
   border-color: rgba(40, 58, 51, 0.12);
   color: #1c2623;
 }
+
+/* 分论证里的连接层：阐释 / 分析 */
+html[data-theme] :is(.node-card.type-warrant) {
+  background: linear-gradient(145deg, rgba(95, 130, 145, 0.18), transparent 62%), var(--cn-glass) !important;
+  border-color: rgba(95, 130, 145, 0.36) !important;
+}
+html[data-theme] :is(.node-card.type-analysis) {
+  background: linear-gradient(145deg, rgba(162, 125, 78, 0.19), transparent 62%), var(--cn-glass) !important;
+  border-color: rgba(190, 150, 98, 0.36) !important;
+}
+html[data-theme="light"] :is(.node-card.type-warrant) { background: linear-gradient(145deg, rgba(95, 130, 145, 0.12), transparent 62%), rgba(255, 255, 255, 0.9) !important; }
+html[data-theme="light"] :is(.node-card.type-analysis) { background: linear-gradient(145deg, rgba(162, 125, 78, 0.12), transparent 62%), rgba(255, 255, 255, 0.9) !important; }
