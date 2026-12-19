@@ -1433,7 +1433,7 @@
     return (
       '<section class="article-tool">' +
       '<div class="article-head">' +
-      '<button type="button" class="site-back" data-action="home"><span>←</span> 构思台</button>' +
+      '<button type="button" class="article-back" data-action="home"><span>←</span> 构思台</button>' +
       '<span class="article-kicker">文章拆解</span>' +
       '</div>' +
       '<h1 class="article-title">拆解一篇文章</h1>' +
