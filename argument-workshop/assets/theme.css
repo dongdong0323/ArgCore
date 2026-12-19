@@ -475,3 +475,17 @@ html[data-theme] .evidence-inline {
   backdrop-filter: blur(20px) saturate(125%);
   box-shadow: var(--cn-shadow), inset 0 1px 0 var(--cn-border-strong);
 }
+
+html[data-theme] :is(.landing, .article-tool) {
+  background: linear-gradient(145deg, var(--cn-sheen), transparent 45%), var(--cn-glass) !important;
+  border-color: var(--cn-border) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(125%) !important;
+  backdrop-filter: blur(20px) saturate(125%) !important;
+  box-shadow: var(--cn-shadow), inset 0 1px 0 var(--cn-border-strong) !important;
+}
+html[data-theme="light"] .landing-input,
+html[data-theme="light"] .article-input {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(40, 58, 51, 0.12);
+  color: #1c2623;
+}

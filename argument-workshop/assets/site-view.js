@@ -1,14 +1,7 @@
-/* ArgCore 论核 · 顶层视图层（增量文件）
+/* ArgCore 论核 · 旧的站点视图存档
  *
- * 作用：把原来的「构思台」往下压一层，上面加一个站点首页——
- * 首页讲清项目要解决什么，然后给出两条路：
- *   搭 · 自己搭一张论证图（原有构思台，原样保留）
- *   读 · 先读十八则素材（本次新增的素材库）
- *
- * 设计约束（与前一轮一致）：
- * - 不依赖 location.hash（app.js 的 route() 会把未知 hash 顶回 #/，硬接会形成监听循环）；
- * - 不改动 app.js / workshop.js / coach*.js / feedback*.js 源码，只在渲染结果上做外部接管；
- * - 回到构思台时直接派发 hashchange，交还给 app.js 自己的 render()。
+ * 主入口已经改为构思台；站点首页、十八则素材、一题多证和分享页只作为旧内容存档，
+ * 不再挂到主入口。没有 hash 的根路径会直接进入 #/workshop；文章拆解是独立页面。
  */
 (function () {
   var D = window.ArgSite;
@@ -1148,8 +1141,14 @@
     mount();
   });
 
-  /* 初始：深链接直接保留构思台 / 教师入口；?view=topic / ?view=read 落到对应页面；其余接管为首页。 */
-  if (location.hash === '#/workshop' || location.hash === '#/admin') {
+  /* 产品主入口只有构思台：没有深链接时直接进入构思台；旧素材/专题地址仍可显式访问。 */
+  var initialView = '';
+  try { initialView = new URLSearchParams(location.search).get('view') || ''; } catch (e) { /* ignore */ }
+  if (!location.hash && !initialView) {
+    location.replace(location.pathname + location.search + '#/workshop');
+    return;
+  }
+  if (location.hash === '#/workshop' || location.hash === '#/admin' || location.hash === '#/article') {
     view = 'workshop';
     document.body.classList.remove('site-mode');
     window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -1163,6 +1162,4 @@
     view = view === 'topic' || view === 'materials' || view === 'share' ? view : 'home';
     mount();
   }
-  injectHomeEntry();
-  setInterval(injectHomeEntry, 1000);
 })();
