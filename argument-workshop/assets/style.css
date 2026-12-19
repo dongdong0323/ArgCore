@@ -4106,30 +4106,34 @@ html[data-theme="light"] .ev-source-link { color: #8a6844; }
 
 /* 使用反馈入口：比原来的文字入口更醒目 */
 .ufb-float {
-  left: 26px;
+  left: 30px;
   right: auto;
-  bottom: 86px;
+  bottom: 92px;
   z-index: 96;
-  padding: 12px 19px;
-  border: 1px solid rgba(214, 182, 120, 0.82);
-  background: linear-gradient(135deg, #d2b076, #a17a45);
-  color: #17232f;
+  padding: 16px 28px;
+  border: 1.5px solid rgba(255, 231, 183, 0.95);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #d8b77b, #a27a44);
+  color: #14202b;
   font-family: var(--sans);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  box-shadow: 0 18px 42px -18px rgba(63, 92, 120, 0.95);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.1em;
+  text-align: center;
+  min-width: 128px;
+  box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.72), 0 0 0 5px rgba(200, 165, 103, 0.10);
 }
 .ufb-float:hover { background: linear-gradient(135deg, #537494, #34506a); color: #fff8eb; }
 .site-foot .foot-right .ufb-foot-btn {
-  padding: 6px 12px;
+  padding: 8px 16px;
   border: 1px solid rgba(214, 182, 120, 0.55);
   border-radius: 999px;
   background: rgba(63, 92, 120, 0.12);
   color: var(--gold);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
 }
 .site-foot .foot-right .ufb-foot-btn:hover { color: #fff8eb; background: #3f5c78; border-color: #3f5c78; }
 .foot-library { color: var(--ink-soft) !important; }
@@ -4140,6 +4144,6 @@ html[data-theme="light"] .foot-library { color: #5b4536 !important; }
 .ev-lib-head small { color: var(--ink-faint); font-size: 9px; line-height: 1.6; flex: 1; min-width: 160px; }
 
 @media (max-width: 640px) {
-  .ufb-float { left: 12px; right: auto; bottom: 74px; padding: 10px 15px; font-size: 12px; }
-  .site-foot .foot-right .ufb-foot-btn { padding: 5px 10px; font-size: 10px; }
+  .ufb-float { left: 12px; right: auto; bottom: 76px; padding: 13px 20px; font-size: 14px; min-width: 112px; }
+  .site-foot .foot-right .ufb-foot-btn { padding: 6px 12px; font-size: 11px; }
 }
