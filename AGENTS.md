@@ -1,31 +1,30 @@
 <!-- RDFZ lesson integration -->
-# 构思台宿主接入说明
+# 构思台平台接入说明
 
-本仓库已升级为 `rdfz.ai` **服务桥接模式**（`kind: "service"`、`bridge: true`、`schoolData: true`、`useRuntime: true`），构建产物为：
+## 教师结果与构建
 
-- 静态前端：`dist/public/`（由根目录 Vite + React 构建，`base: './'`）
-- 服务端入口：`dist/server/index.cjs`（由 `scripts/build-server.mjs` 复制，同时打包官方 `rdfz-runtime/server.cjs` 至 `dist/server/rdfz-runtime/server.cjs`）
-- 健康检查：`GET /api/health`（零磁盘写入、无需登录与 `dataScope`）
-- 构建命令：`pnpm install --frozen-lockfile && pnpm run build`
+教师查看结果须从平台 `/lesson/<id>/results` 进入。普通页 `/lesson/<id>` 不注入 `context.teacher`，包括作者预览；本机课堂设置及其 PIN 不构成平台教师授权。服务端所有教师接口单独验证当前请求的 `context.teacher`。
 
-> 兼容说明：若在未接入平台后端的纯静态环境中打开（`GET api/session` 不可用），前端自动保留原问卷星外部反馈链接与本地 `localStorage` 草稿，不报错、不影响浏览。
+本次延续已发布的自定义服务和数据结构。根 package.json 的真实 build 脚本执行 Vite 构建及 scripts/build-server.mjs；前端产物在 dist/public，Node 入口在 dist/server/index.cjs，官方运行时复制到入口旁的 rdfz-runtime/server.cjs。Vite 使用相对 base，首页在加载模块前补齐当前挂载目录，兼容没有尾斜杠的学生入口和教师挂载入口。不得在用户仓库另存平台部署配方、能力配置或学习字段定义。
 
-## 权限与存储约定
+GET /api/health 在鉴权和业务数据处理前返回，只读、不访问磁盘；启动过程不创建业务文件。需要由平台隔离构建环境完成实际构建、冷启动和资源冒烟验证。
 
-- 服务端入口 `server/index.cjs` 通过官方 `rdfz-runtime/server.cjs` 的 `startLessonApplication` 启动，零启动写盘。
-- 业务数据保存在 `context.dataScope.dataRoot` 下的 `argcore/` 目录（`usage-feedback.json`、`submissions.json`），写操作通过 `withStoreWriteLock` 加锁并原子落盘（临时文件 + rename）。
-- 严格以每次请求的 `context.student` / `context.teacher` 校验权限，绝不信任客户端自报的姓名、学号、角色或本地 PIN：
-  - `GET /api/health`：健康探针（只读无副作用）。
-  - `GET /api/session`：读取当前会话（匿名 / 学生 / 访客 / 教师）。
-  - `GET /api/my-records`：仅已登录学生/访客，只返回本人提交的反馈与构思。
-  - `POST /api/feedback`：仅已登录学生/访客，写入使用反馈。
-  - `POST /api/submissions`：仅已登录学生/访客，写入构思作业与提纲。
-  - `GET /api/teacher/overview`：仅从平台管理后台 `/_teacher/<scope>/` 进入的教师可访问，返回全量汇总统计、反馈列表与构思作业列表。
-  - `DELETE /api/teacher/feedback/:id`、`DELETE /api/teacher/submissions/:id`：仅教师可删除。
+## 学生登录与数据边界
 
-## 前端身份协议与教师后台
+首次加载只静默读取 api/session。学生登录按钮、切换身份按钮以及匿名主动提交才触发当前 frameElement 的 rdfz:lesson-identity 事件；初始化、关闭登录框和身份消息均不触发登录。
 
-- `argument-workshop/assets/platform-backend.js` 根据 `location.pathname` 动态推导相对 API 前缀，禁止硬编码 `/lesson-app/<lessonId>/`。
-- 页面初始化仅静默调用 `GET api/session`，不主动派发 `rdfz:lesson-identity`；仅在用户主动点击「学生登录」或未登录时点击提交按钮才唤起平台登录弹窗。
-- 监听同源父窗口 `rdfz:lesson-identity-changed` 消息并去重；身份变化时中止在途请求、清空个人记录缓存并无刷新重读会话。
-- 当 `api/session` 返回 `role === 'teacher'`（平台「打开管理后台」挂载的 `/_teacher/_shared/` 或 `/_teacher/<classId>/`）时，自动渲染全屏 **ArgCore 论核 · 教师管理后台**（统计卡片、使用反馈、构思作业、提纲预览、CSV/Markdown 导出、删除与「预览学生端」切换）。
+前端只接受同源父窗口的 rdfz:lesson-identity-changed 消息，按字段值去重。身份变化时立即清除旧会话、个人记录、教师结果和弹窗状态，取消所有在途业务请求，并通过请求代次检查丢弃迟到响应；保持 iframe 挂载，重新从服务端确认身份。消息内容本身不作为业务授权。
+
+匿名本机草稿继续保存在原浏览器存储中，与已登录服务端记录分开，不因登录而自动认领。学生提交构思前需明确勾选当前草稿并主动提交。反馈表单随身份切换清空。清晰的学生登录按钮始终保留在平台业务入口。
+
+服务端逐请求使用 context.student，保留 student / guest 类型；本人记录按平台 studentId 过滤，作者信息由服务端写入。教师结果、删除操作验证 context.teacher。业务目录始终为 context.dataScope.dataRoot 下的 argcore 子目录，延续 usage-feedback.json 和 submissions.json，不迁移或清空既有记录。缺少身份或数据作用域时不提供业务数据。
+
+现有接口：GET api/session、GET api/my-records、POST api/feedback、POST api/submissions、GET api/teacher/overview，以及 DELETE api/teacher/feedback/:id 和 DELETE api/teacher/submissions/:id。浏览器请求保留当前教师或学生挂载前缀。
+
+## 平台模型与并发锁
+
+当前规则分析、提纲和评分业务不调用生成模型。预留服务端封装位于 integration/platform-model.js，导出 completeLessonModel(runtimeServices, messages, options)。未来业务须在当前请求处理函数中传入该请求的 runtimeServices；options 仅使用 maxTokens、timeoutMs、signal，非流式结果读取 content。不要加入供应商、模型名、temperature 或 API Key。该文件不由浏览器导入；若实际启用服务端模型业务，须同步将封装纳入服务端发布产物并接入请求调用点。
+
+联网论据检索使用现有外部公开资料接口，属于检索而非平台模型能力；网络不可用时保留本地素材和手工构思，不把外部检索结果描述为平台模型生成。
+
+withStoreWriteLock 仅包裹短暂本地读取、合并和原子写入。模型、lookupStudent 和其他网络请求必须在锁外执行；先读取快照，再在锁外完成调用，最后短时加锁读取最新记录并合并写回。未来异步任务必须在创建时固定 dataRoot 和所有者，读取结果时重新鉴权，不借用已经结束的请求身份。
